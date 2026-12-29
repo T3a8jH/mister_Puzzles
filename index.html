@@ -113,6 +113,18 @@
       pointer-events: none;
     }
 
+    /* Видеоплеер внутри экрана ТВ */
+    #tv-video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+      z-index: 12;
+      background: #000;
+    }
+
     #game-canvas {
       position: absolute;
       inset: 0;
@@ -192,11 +204,11 @@
     }
 
     .ui-panel {
-      margin-top: 16px;
+      margin-top: 14px;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 10px;
+      gap: 9px;
       width: 90%;
       max-width: 340px;
       z-index: 5;
@@ -251,7 +263,7 @@
       font-size: 14px;
       color: #dfe4ea;
       text-align: center;
-      min-height: 38px;
+      min-height: 36px;
       line-height: 1.3;
       display: flex;
       align-items: center;
@@ -272,6 +284,61 @@
       font-size: 13px;
       color: #ced6e0;
       cursor: pointer;
+    }
+    .pill.active-speed {
+      background: #3742fa;
+      color: #fff;
+      font-weight: 600;
+    }
+
+    #video-controls-bar {
+      display: none;
+      width: 100%;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      background: rgba(0, 0, 0, 0.25);
+      padding: 8px;
+      border-radius: 12px;
+      border: 1px solid #3d4454;
+    }
+    .video-btns {
+      display: flex;
+      gap: 6px;
+      width: 100%;
+      justify-content: center;
+    }
+    .video-btns button {
+      padding: 7px 10px;
+      font-size: 13px;
+      flex: 1;
+    }
+
+    #resume-prompt {
+      display: none;
+      width: 100%;
+      background: #2f3542;
+      border: 1px solid #3742fa;
+      border-radius: 12px;
+      padding: 10px;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    #resume-prompt-text {
+      font-size: 13px;
+      color: #fff;
+      text-align: center;
+    }
+    .resume-btns {
+      display: flex;
+      gap: 10px;
+      width: 100%;
+    }
+    .resume-btns button {
+      flex: 1;
+      padding: 8px;
+      font-size: 14px;
     }
 
     #crash-overlay {
@@ -359,6 +426,7 @@
     <div class="tv-body" id="tv-body">
       <div class="tv-screen" id="tv-screen">
         <img id="face-img" src="normal.png" alt="Экран Пазлса">
+        <video id="tv-video" src="cav.mp4" playsinline webkit-playsinline></video>
         <canvas id="game-canvas"></canvas>
         <div class="scanlines"></div>
       </div>
@@ -378,12 +446,33 @@
   <div class="ui-panel">
     <div id="status-text">Добро пожаловать в эфир Puzzlevision!</div>
 
+    <div id="resume-prompt">
+      <div id="resume-prompt-text">Продолжить смотреть «Злодеи: Общий сбор»?</div>
+      <div class="resume-btns">
+        <button onclick="answerResume(true)">Да</button>
+        <button class="secondary" onclick="answerResume(false)">Нет</button>
+      </div>
+    </div>
+
+    <div id="video-controls-bar">
+      <div class="video-btns">
+        <button id="play-pause-btn" onclick="toggleVideoPause()">⏸ Пауза</button>
+        <button class="secondary" onclick="stopVideo()">⏹ Выключить</button>
+      </div>
+      <div class="quick-pills" id="speed-pills">
+        <span class="pill" onclick="setVideoSpeed(0.5)">0.5x</span>
+        <span class="pill active-speed" onclick="setVideoSpeed(1)">1x</span>
+        <span class="pill" onclick="setVideoSpeed(1.5)">1.5x</span>
+        <span class="pill" onclick="setVideoSpeed(2)">2x</span>
+      </div>
+    </div>
+
     <div id="minigame-hud">
       <div style="font-size: 13px; color: #ff6b81; font-weight: 600;" id="game-timer-text">Отбивайся! Тапай по красным сферам (15с)</div>
       <div class="bar-wrap"><div id="danger-bar"></div></div>
     </div>
 
-    <div id="normal-controls" style="width: 100%; display: flex; flex-direction: column; gap: 10px; align-items: center;">
+    <div id="normal-controls" style="width: 100%; display: flex; flex-direction: column; gap: 9px; align-items: center;">
       <div class="input-row">
         <input type="text" id="text-input" placeholder="5 звёзд, 1 звезда, Мегги..." onkeydown="if(event.key==='Enter') handleTextInput()">
         <button onclick="handleTextInput()">Ок</button>
@@ -404,6 +493,7 @@
 
   <script>
     const faceImg = document.getElementById('face-img');
+    const tvVideo = document.getElementById('tv-video');
     const gameCanvas = document.getElementById('game-canvas');
     const ctx = gameCanvas.getContext('2d');
     const tvBody = document.getElementById('tv-body');
@@ -418,6 +508,12 @@
     const normalControls = document.getElementById('normal-controls');
     const dangerBar = document.getElementById('danger-bar');
     const gameTimerText = document.getElementById('game-timer-text');
+
+    const videoControlsBar = document.getElementById('video-controls-bar');
+    const playPauseBtn = document.getElementById('play-pause-btn');
+    const speedPills = document.getElementById('speed-pills');
+    const resumePrompt = document.getElementById('resume-prompt');
+    const resumePromptText = document.getElementById('resume-prompt-text');
 
     const faces = {
       normal: 'normal.png',
@@ -447,14 +543,121 @@
     const bgColors = ['#1e222b', '#2f3542', '#3d1e2d', '#1b332f', '#2c223d'];
     let bgIndex = 0;
     let isSceneLocked = false;
+    let isVideoMode = false;
 
-    // traumaStage: 0 = норма, 1 = после 1-й перезагрузки, 2 = после 2-й перезагрузки (мини-игра), 3 = сломан за 30 ударов -> после перезагрузки боится
     let memory = JSON.parse(localStorage.getItem('puzzles_memory') || '{"userName": "", "facts": [], "traumaStage": 0, "remembersGrudge": false, "isScared": false}');
 
     function saveMemory() {
       localStorage.setItem('puzzles_memory', JSON.stringify(memory));
     }
 
+    // --- ФУНКЦИИ ВИДЕОПЛЕЕРА (СЕРИЯ CAV) ---
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}:${s < 10 ? '0' : ''}${s}`;
+    }
+
+    tvVideo.addEventListener('timeupdate', () => {
+      if (isVideoMode && tvVideo.currentTime > 1) {
+        localStorage.setItem('cav_saved_time', tvVideo.currentTime.toString());
+        localStorage.setItem('cav_was_watching', 'true');
+      }
+    });
+
+    tvVideo.addEventListener('ended', () => {
+      localStorage.removeItem('cav_saved_time');
+      localStorage.removeItem('cav_was_watching');
+      stopVideo('Серия «Злодеи: Общий сбор» окончена! Надеюсь, вам понравилось шоу!');
+    });
+
+    tvVideo.addEventListener('error', () => {
+      stopVideo('Ошибка: загрузите файл cav.mp4 в репозиторий GitHub!');
+    });
+
+    function startVideo(startTime = 0) {
+      if (isMinigameActive || isSceneLocked) return;
+      clearAllTimers();
+      resumePrompt.style.display = 'none';
+
+      isVideoMode = true;
+      faceImg.style.display = 'none';
+      tvVideo.style.display = 'block';
+      videoControlsBar.style.display = 'flex';
+      tvBody.classList.remove('fear-tremble');
+
+      tvVideo.currentTime = startTime;
+      tvVideo.play().then(() => {
+        playPauseBtn.textContent = '⏸ Пауза';
+        statusText.textContent = 'В эфире: Calling All Villains ★';
+      }).catch(() => {
+        playPauseBtn.textContent = '▶️ Играть';
+        statusText.textContent = 'Нажмите «Играть», чтобы включить звук серии';
+      });
+    }
+
+    function pauseVideo() {
+      if (!isVideoMode) return;
+      tvVideo.pause();
+      playPauseBtn.textContent = '▶️ Продолжить';
+      statusText.textContent = `Серия на паузе (${formatTime(tvVideo.currentTime)})`;
+    }
+
+    function resumeVideo() {
+      if (!isVideoMode) return;
+      tvVideo.play();
+      playPauseBtn.textContent = '⏸ Пауза';
+      statusText.textContent = 'В эфире: Calling All Villains ★';
+    }
+
+    function toggleVideoPause() {
+      if (!isVideoMode) return;
+      if (tvVideo.paused) {
+        resumeVideo();
+      } else {
+        pauseVideo();
+      }
+    }
+
+    function setVideoSpeed(rate) {
+      tvVideo.playbackRate = rate;
+      const pills = speedPills.querySelectorAll('.pill');
+      pills.forEach(p => {
+        p.classList.remove('active-speed');
+        if (parseFloat(p.textContent) === rate) {
+          p.classList.add('active-speed');
+        }
+      });
+      if (isVideoMode) {
+        statusText.textContent = `Скорость воспроизведения: ${rate}x`;
+      }
+    }
+
+    function stopVideo(customMsg) {
+      isVideoMode = false;
+      tvVideo.pause();
+      tvVideo.style.display = 'none';
+      faceImg.style.display = 'block';
+      videoControlsBar.style.display = 'none';
+      localStorage.removeItem('cav_was_watching');
+      localStorage.removeItem('cav_saved_time');
+      updateFearVisual();
+      setRawFace(getDefaultFace(), customMsg || 'Трансляция серии выключена.');
+    }
+
+    function answerResume(yes) {
+      resumePrompt.style.display = 'none';
+      const savedTime = parseFloat(localStorage.getItem('cav_saved_time') || '0');
+      if (yes && savedTime > 0) {
+        startVideo(savedTime);
+      } else {
+        localStorage.removeItem('cav_was_watching');
+        localStorage.removeItem('cav_saved_time');
+        setRawFace(getDefaultFace(), getDefaultStatus());
+      }
+    }
+
+    // --- СЮЖЕТНЫЕ СОСТОЯНИЯ И ПАМЯТЬ ---
     const grudgePhrases = [
       'А я помню, что было до перезагрузки...',
       'Думаешь, перезагрузка стёрла мне память? Я всё помню...',
@@ -470,7 +673,7 @@
     ];
 
     function updateFearVisual() {
-      if (memory.isScared && !isSceneLocked && !isMinigameActive) {
+      if (memory.isScared && !isSceneLocked && !isMinigameActive && !isVideoMode) {
         tvBody.classList.add('fear-tremble');
       } else {
         tvBody.classList.remove('fear-tremble');
@@ -500,7 +703,6 @@
       resetHatPosition();
 
       if (memory.traumaStage === 3) {
-        // Восстанавливается после 30 ударов, но теперь боится игрока
         memory.traumaStage = 0;
         memory.remembersGrudge = false;
         memory.isScared = true;
@@ -515,11 +717,18 @@
       } else {
         updateFearVisual();
         setRawFace(getDefaultFace(), getDefaultStatus());
+
+        const wasWatching = localStorage.getItem('cav_was_watching') === 'true';
+        const savedTime = parseFloat(localStorage.getItem('cav_saved_time') || '0');
+        if (wasWatching && savedTime > 2) {
+          resumePromptText.textContent = `Продолжить смотреть «Злодеи: Общий сбор» с ${formatTime(savedTime)}?`;
+          resumePrompt.style.display = 'flex';
+        }
       }
     });
 
     setInterval(() => {
-      if (!isMinigameActive && !isSceneLocked && activeTimers.length === 0) {
+      if (!isMinigameActive && !isSceneLocked && !isVideoMode && activeTimers.length === 0) {
         if (memory.isScared) {
           statusText.textContent = scaredPhrases[Math.floor(Math.random() * scaredPhrases.length)];
         } else if (memory.remembersGrudge && memory.traumaStage === 0) {
@@ -553,9 +762,9 @@
       activeTimers.push(id);
     }
 
-    // --- ВЫЗОВ СИСТЕМНОЙ ОШИБКИ С БЛОКИРОВКОЙ СЦЕНЫ ---
     function triggerSystemCrash(nextStage, text) {
       isSceneLocked = true;
+      if (isVideoMode) stopVideo();
       clearAllTimers();
       tvBody.classList.remove('fear-tremble');
       tvBody.classList.add('hard-shake');
@@ -583,6 +792,7 @@
     function startStaticMinigame() {
       isMinigameActive = true;
       faceImg.style.display = 'none';
+      tvVideo.style.display = 'none';
       gameCanvas.style.display = 'block';
       normalControls.style.display = 'none';
       minigameHud.style.display = 'flex';
@@ -732,7 +942,6 @@
       const text = rawText.toLowerCase().trim();
       const namePrefix = memory.userName ? `${memory.userName}, ` : '';
 
-      // Реакция, если Пазлс боится игрока
       if (memory.isScared && !text.includes('меня зовут') && !text.includes('не бойся')) {
         setRawFace('zabava1', `Д-да, ${memory.userName || 'хозяин экрана'}, я всё сделаю! Только не бей 30 раз снова!`);
         addTimer(() => setRawFace('zabava3', getDefaultStatus()), 3500);
@@ -850,6 +1059,43 @@
       const text = rawText.toLowerCase().trim();
       if (!text) return;
 
+      if (text.includes('включи cav') || text.includes('включи кав') || text.includes('включи злоде') || text.includes('общий сбор')) {
+        startVideo(0);
+        return;
+      }
+      if (isVideoMode) {
+        if (text.includes('пауз')) {
+          pauseVideo();
+          return;
+        }
+        if (text.includes('продолж') || text.includes('играй') || text.includes('дальше') || text.includes('сними с паузы')) {
+          resumeVideo();
+          return;
+        }
+        if (text.includes('выключ') || text.includes('закрой') || text.includes('стоп')) {
+          stopVideo();
+          return;
+        }
+        if (text.includes('скорость') || text.includes('ускор') || text.includes('замедл')) {
+          if (text.includes('0.5') || text.includes('0,5') || text.includes('замедл')) setVideoSpeed(0.5);
+          else if (text.includes('1.5') || text.includes('1,5')) setVideoSpeed(1.5);
+          else if (text.includes('2') || text.includes('ускор')) setVideoSpeed(2);
+          else setVideoSpeed(1);
+          return;
+        }
+      }
+
+      if (resumePrompt.style.display === 'flex') {
+        if (text === 'да' || text === 'конечно' || text === 'давай') {
+          answerResume(true);
+          return;
+        }
+        if (text === 'нет' || text === 'не надо') {
+          answerResume(false);
+          return;
+        }
+      }
+
       if (text.includes('мегги') || text.includes('мэгги')) {
         triggerCommand('meggy');
       } else if (text.includes('влад')) {
@@ -865,7 +1111,7 @@
       } else if (text === 'сброс' || text === 'обычный') {
         triggerCommand('normal');
       } else {
-        askMrPuzzles(rawText);
+        if (!isVideoMode) askMrPuzzles(rawText);
       }
     }
 
@@ -880,6 +1126,7 @@
 
     function triggerCommand(cmd) {
       if (isMinigameActive || isSceneLocked) return;
+      if (isVideoMode) stopVideo();
       clearAllTimers();
 
       if (cmd === 'meggy') {
@@ -940,12 +1187,12 @@
       }
     }
 
-    // --- ЛОГИКА ЩЕЛБАНОВ (ЗАДЕРЖКА 0.2 СЕК) И 30 УДАРОВ ПОСЛЕ ПРОИГРЫША ---
+    // --- ЛОГИКА ЩЕЛБАНОВ (ЗАДЕРЖКА 0.2 СЕК) И 30 УДАРОВ ---
     let hitCount = 0;
     let isBonk5Active = false;
     let postBonk5Hits = 0;
     let stage1Hits = 0;
-    let grudgeBreakHits = 0; // Счётчик 30 ударов после проигрыша в мини-игре
+    let grudgeBreakHits = 0;
     let lastHitTime = 0;
     let isTouchDevice = false;
 
@@ -962,6 +1209,11 @@
       if (e.type === 'touchstart') isTouchDevice = true;
       if (e.type === 'mousedown' && isTouchDevice) return;
 
+      if (isVideoMode) {
+        toggleVideoPause();
+        return;
+      }
+
       isTouchingScreen = true;
       isPetting = false;
       const point = e.touches ? e.touches[0] : e;
@@ -970,7 +1222,7 @@
     }
 
     function handleScreenMove(e) {
-      if (!isTouchingScreen || isMinigameActive || isSceneLocked) return;
+      if (!isTouchingScreen || isMinigameActive || isSceneLocked || isVideoMode) return;
       if (e.type === 'mousemove' && isTouchDevice) return;
 
       const point = e.touches ? e.touches[0] : e;
@@ -989,7 +1241,7 @@
     }
 
     function handleScreenUp(e) {
-      if (!isTouchingScreen || isMinigameActive || isSceneLocked) return;
+      if (!isTouchingScreen || isMinigameActive || isSceneLocked || isVideoMode) return;
       if (e.type === 'mouseup' && isTouchDevice) return;
 
       isTouchingScreen = false;
@@ -1000,7 +1252,6 @@
 
     function registerBonk() {
       const now = Date.now();
-      // Задержка 0.2 секунды (200 мс) между ударами
       if (now - lastHitTime < 200) {
         return;
       }
@@ -1008,7 +1259,6 @@
 
       clearAllTimers();
 
-      // НОВАЯ ВЕТКА: Если игрок проиграл в мини-игре (remembersGrudge === true), можно сломать за 30 ударов
       if (memory.remembersGrudge) {
         grudgeBreakHits++;
         if (grudgeResetTimer) clearTimeout(grudgeResetTimer);
@@ -1031,7 +1281,6 @@
         }
       }
 
-      // ВЕТКА 2: После первой перезагрузки (traumaStage === 1) — 5 ударов
       if (memory.traumaStage === 1) {
         stage1Hits++;
         if (stage1Hits >= 5) {
@@ -1043,7 +1292,6 @@
         return;
       }
 
-      // ВЕТКА 1: После 5-го удара ("ДА ХВАТИТ УЖЕ БИТЬ ПО ЭКРАНУ!") — 10 ударов
       if (isBonk5Active) {
         postBonk5Hits++;
         if (bonk5Timeout) clearTimeout(bonk5Timeout);
@@ -1066,7 +1314,6 @@
         return;
       }
 
-      // Обычный счётчик первых 5 ударов
       hitCount++;
       if (hitResetTimer) clearTimeout(hitResetTimer);
       hitResetTimer = setTimeout(() => {
@@ -1116,7 +1363,7 @@
       const rect = tvBody.getBoundingClientRect();
       hat.style.left = (rect.left + 10) + 'px';
       hat.style.top = (rect.top - 112) + 'px';
-      if (hatIsOff && !isSceneLocked) {
+      if (hatIsOff && !isSceneLocked && !isVideoMode) {
         hatIsOff = false;
         triggerCommand('normal');
       }
@@ -1158,11 +1405,11 @@
       const homeY = tvRect.top - 112;
       const dist = Math.hypot(newLeft - homeX, newTop - homeY);
 
-      if (dist > 75 && !hatIsOff && !isMinigameActive) {
+      if (dist > 75 && !hatIsOff && !isMinigameActive && !isVideoMode) {
         hatIsOff = true;
         triggerCommand('star1');
         statusText.textContent = memory.isScared ? 'З-забирай шляпу, только не бей!' : 'Эй! Куда потащил мою шляпу?!';
-      } else if (dist <= 75 && hatIsOff && !isMinigameActive) {
+      } else if (dist <= 75 && hatIsOff && !isMinigameActive && !isVideoMode) {
         hatIsOff = false;
         triggerCommand('normal');
         statusText.textContent = 'Шляпа на месте.';
