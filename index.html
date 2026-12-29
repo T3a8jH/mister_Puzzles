@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Puzzlevision TV</title>
+
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Puzzlevision">
+  <link rel="apple-touch-icon" href="normal.png">
+
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #1e222b;
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      touch-action: none;
+      transition: background-color 0.4s;
+    }
+
+    /* Контейнер телевизора */
+    .tv-wrapper {
+      position: relative;
+      width: 340px;
+      max-width: 92vw;
+      margin-top: 60px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* Антенны */
+    .antennas {
+      position: relative;
+      width: 160px;
+      height: 85px;
+      z-index: 1;
+      pointer-events: none;
+    }
+    .antenna-left {
+      position: absolute;
+      bottom: -5px;
+      left: 55px;
+      width: 6px;
+      height: 95px;
+      background: #2c2f36;
+      transform: rotate(-28deg);
+      transform-origin: bottom center;
+      border-radius: 3px;
+    }
+    .antenna-left::after {
+      content: '';
+      position: absolute;
+      top: -6px;
+      left: -6px;
+      width: 18px;
+      height: 7px;
+      background: #2c2f36;
+      border-radius: 4px;
+    }
+    .antenna-right {
+      position: absolute;
+      bottom: -5px;
+      right: 45px;
+      width: 70px;
+      height: 85px;
+    }
+
+    /* Перетаскиваемая шляпа (фиксирована относительно всего экрана) */
+    .hat {
+      position: fixed;
+      width: 95px;
+      height: 75px;
+      z-index: 100;
+      cursor: grab;
+      touch-action: none;
+      transform: rotate(-14deg);
+      filter: drop-shadow(0 6px 8px rgba(0,0,0,0.45));
+    }
+    .hat:active {
+      cursor: grabbing;
+      transform: rotate(-10deg) scale(1.05);
+    }
+
+    /* Корпус телевизора Puzzlevision */
+    .tv-body {
+      position: relative;
+      width: 100%;
+      height: 235px;
+      background: linear-gradient(145deg, #5d626e, #3f434c);
+      border-radius: 18px 18px 14px 14px;
+      padding: 16px 14px 26px 16px;
+      box-shadow: 0 18px 35px rgba(0,0,0,0.6), inset 0 2px 3px rgba(255,255,255,0.2);
+      display: flex;
+      gap: 12px;
+      z-index: 2;
+    }
+
+    .shake {
+      animation: tvShake 0.35s ease-in-out;
+    }
+    @keyframes tvShake {
+      0%, 100% { transform: translate(0, 0) rotate(0deg); }
+      25% { transform: translate(-4px, 2px) rotate(-1deg); }
+      50% { transform: translate(4px, -2px) rotate(1deg); }
+      75% { transform: translate(-3px, -1px) rotate(-0.5deg); }
+    }
+
+    /* Экран телевизора */
+    .tv-screen {
+      position: relative;
+      flex: 1;
+      height: 100%;
+      background: #0a1435;
+      border-radius: 26px / 22px;
+      border: 6px solid #1c1e24;
+      overflow: hidden;
+      box-shadow: inset 0 0 20px rgba(0,0,0,0.9);
+    }
+
+    #face-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .scanlines {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%);
+      background-size: 100% 4px;
+      pointer-events: none;
+    }
+
+    /* Правая панель управления ТВ */
+    .tv-controls {
+      width: 56px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 0;
+    }
+    .dial {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: #2b2e36;
+      border: 3px solid #1f2127;
+      position: relative;
+      box-shadow: 0 3px 5px rgba(0,0,0,0.4);
+      cursor: pointer;
+    }
+    .dial::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 4px;
+      right: 4px;
+      height: 6px;
+      background: #484d59;
+      transform: translateY(-50%) rotate(-30deg);
+      border-radius: 2px;
+    }
+    .speaker {
+      width: 44px;
+      height: 58px;
+      background: #2b2e36;
+      border-radius: 6px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .speaker span {
+      display: block;
+      height: 3px;
+      background: #17191e;
+      border-radius: 2px;
+      transform: rotate(-25deg);
+    }
+
+    .brand-logo {
+      position: absolute;
+      bottom: 4px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-family: "Brush Script MT", "Comic Sans MS", cursive;
+      font-style: italic;
+      font-size: 17px;
+      color: #17191e;
+      letter-spacing: 0.5px;
+      text-shadow: 0 1px 0 rgba(255,255,255,0.15);
+    }
+
+    /* Нижняя панель кнопок */
+    .ui-panel {
+      margin-top: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      width: 90%;
+      max-width: 340px;
+      z-index: 5;
+    }
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      width: 100%;
+    }
+    button {
+      flex: 1;
+      padding: 12px 14px;
+      border: none;
+      border-radius: 12px;
+      background: #3742fa;
+      color: white;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(55, 66, 250, 0.35);
+    }
+    button:active { transform: scale(0.96); }
+    button.listening { background: #ff4757; box-shadow: 0 4px 12px rgba(255, 71, 87, 0.4); }
+    button.secondary { background: #2f3542; box-shadow: none; border: 1px solid #485063; }
+
+    #status-text {
+      font-size: 14px;
+      color: #a4b0be;
+      text-align: center;
+      min-height: 20px;
+    }
+
+    .quick-pills {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+    }
+    .pill {
+      background: rgba(255,255,255,0.08);
+      padding: 6px 11px;
+      border-radius: 20px;
+      font-size: 12px;
+      color: #ced6e0;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Шляпа, которую можно перетаскивать пальцем -->
+  <div class="hat" id="hat">
+    <svg viewBox="0 0 100 80" width="100%" height="100%">
+      <polygon points="25,10 75,10 82,58 18,58" fill="#1e2026" stroke="#0f1014" stroke-width="3"/>
+      <rect x="21" y="44" width="58" height="12" fill="#e84118"/>
+      <ellipse cx="50" cy="60" rx="46" ry="12" fill="#252830" stroke="#0f1014" stroke-width="3"/>
+    </svg>
+  </div>
+
+  <div class="tv-wrapper" id="tv-wrapper">
+    <div class="antennas">
+      <div class="antenna-left"></div>
+      <svg class="antenna-right" viewBox="0 0 70 85">
+        <polyline points="5,85 28,45 42,55 62,15" fill="none" stroke="#2c2f36" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="62" cy="15" r="7" fill="#2c2f36"/>
+      </svg>
+    </div>
+
+    <div class="tv-body" id="tv-body">
+      <div class="tv-screen" onclick="triggerCommand('meggy')">
+        <img id="face-img" src="normal.png" alt="Экран Пазлса">
+        <div class="scanlines"></div>
+      </div>
+
+      <div class="tv-controls">
+        <div class="dial" onclick="changeBg()" title="Сменить цвет фона"></div>
+        <div class="dial" onclick="triggerCommand('normal')" title="Сброс эмоции"></div>
+        <div class="speaker">
+          <span></span><span></span><span></span><span></span><span></span>
+        </div>
+      </div>
+
+      <div class="brand-logo">puzzlevision</div>
+    </div>
+  </div>
+
+  <div class="ui-panel">
+    <div id="status-text">Потащи шляпу пальцем или включи микрофон</div>
+    <div class="btn-row">
+      <button id="mic-btn" onclick="toggleMic()">🎤 Включить микрофон</button>
+      <button class="secondary" onclick="resetHatPosition()">🎩 На место</button>
+    </div>
+
+    <div class="quick-pills">
+      <span class="pill" onclick="triggerCommand('meggy')">«Мегги»</span>
+      <span class="pill" onclick="triggerCommand('stars5')">«Пять звёзд»</span>
+      <span class="pill" onclick="triggerCommand('star1')">«Одна звезда»</span>
+      <span class="pill" onclick="triggerCommand('normal')">Сброс</span>
+    </div>
+  </div>
+
+  <script>
+    const faceImg = document.getElementById('face-img');
+    const tvBody = document.getElementById('tv-body');
+    const statusText = document.getElementById('status-text');
+    const hat = document.getElementById('hat');
+    const micBtn = document.getElementById('mic-btn');
+
+    const faces = {
+      normal: 'normal.png',             // 1-е новое фото (начальное лицо)
+      meggy: 'meggy.png',               // Милое лицо (на "Мегги")
+      stars5: 'stars5.png',             // Первая реакция на "5 звёзд"
+      stars5_after: 'stars5_after.png', // 2-е новое фото (через 4 сек после "5 звёзд")
+      star1: 'star1.png'                // Недовольное лицо (на "1 звезда", остаётся)
+    };
+
+    let emotionTimer = null;
+    const bgColors = ['#1e222b', '#2f3542', '#3d1e2d', '#1b332f', '#2c223d'];
+    let bgIndex = 0;
+
+    function triggerShake() {
+      tvBody.classList.remove('shake');
+      void tvBody.offsetWidth;
+      tvBody.classList.add('shake');
+    }
+
+    function setRawFace(type, message) {
+      if (faces[type]) {
+        faceImg.src = faces[type];
+        triggerShake();
+      }
+      if (message) statusText.textContent = message;
+    }
+
+    // Главная логика переключения эмоций и таймеров
+    function triggerCommand(cmd) {
+      // Очищаем предыдущий таймер, если команда перебивается новой
+      if (emotionTimer) {
+        clearTimeout(emotionTimer);
+        emotionTimer = null;
+      }
+
+      if (cmd === 'meggy') {
+        setRawFace('meggy', 'Мегги! ★ (вернётся через 4.5 сек)');
+        emotionTimer = setTimeout(() => {
+          setRawFace('normal', 'Возвращаюсь в обычный режим...');
+        }, 4500);
+      } 
+      else if (cmd === 'stars5') {
+        setRawFace('stars5', 'ПЯТЬ ЗВЁЗД! ⭐⭐⭐⭐⭐');
+        emotionTimer = setTimeout(() => {
+          setRawFace('stars5_after', 'ХА-ХА! АБСОЛЮТНОЕ СОВЕРШЕНСТВО!');
+        }, 4000);
+      } 
+      else if (cmd === 'star1') {
+        // Остаётся навсегда, таймер не запускаем
+        setRawFace('star1', 'Одна звезда?! Я это запомню...');
+      } 
+      else if (cmd === 'normal') {
+        setRawFace('normal', 'Обычный эфир');
+      }
+    }
+
+    // --- ПЕРЕТАСКИВАНИЕ ШЛЯПЫ С ОГРАНИЧЕНИЕМ ПО ЭКРАНУ ---
+    let isDragging = false;
+    let offsetX = 0;
+    let offsetY = 0;
+    let hatIsOff = false;
+
+    // Ставим шляпу ровно на левый верхний угол телевизора
+    function resetHatPosition() {
+      const rect = tvBody.getBoundingClientRect();
+      hat.style.left = (rect.left + 16) + 'px';
+      hat.style.top = (rect.top - 58) + 'px';
+      if (hatIsOff) {
+        hatIsOff = false;
+        triggerCommand('normal');
+      }
+    }
+
+    window.addEventListener('load', resetHatPosition);
+    window.addEventListener('resize', resetHatPosition);
+
+    function startDrag(e) {
+      isDragging = true;
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      const rect = hat.getBoundingClientRect();
+      offsetX = clientX - rect.left;
+      offsetY = clientY - rect.top;
+    }
+
+    function onDrag(e) {
+      if (!isDragging) return;
+      e.preventDefault();
+
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+      let newLeft = clientX - offsetX;
+      let newTop = clientY - offsetY;
+
+      // Границы экрана (шляпа не выйдет за края)
+      const maxLeft = window.innerWidth - hat.offsetWidth;
+      const maxTop = window.innerHeight - hat.offsetHeight;
+
+      newLeft = Math.max(0, Math.min(newLeft, maxLeft));
+      newTop = Math.max(0, Math.min(newTop, maxTop));
+
+      hat.style.left = newLeft + 'px';
+      hat.style.top = newTop + 'px';
+
+      // Проверяем, сняли ли шляпу далеко от макушки ТВ
+      const tvRect = tvBody.getBoundingClientRect();
+      const homeX = tvRect.left + 16;
+      const homeY = tvRect.top - 58;
+      const dist = Math.hypot(newLeft - homeX, newTop - homeY);
+
+      if (dist > 75 && !hatIsOff) {
+        hatIsOff = true;
+        triggerCommand('star1');
+        statusText.textContent = 'Эй! Куда потащил мою шляпу?!';
+      } else if (dist <= 75 && hatIsOff) {
+        hatIsOff = false;
+        triggerCommand('normal');
+        statusText.textContent = 'Шляпа на месте.';
+      }
+    }
+
+    function endDrag() {
+      isDragging = false;
+    }
+
+    hat.addEventListener('mousedown', startDrag);
+    window.addEventListener('mousemove', onDrag);
+    window.addEventListener('mouseup', endDrag);
+
+    hat.addEventListener('touchstart', startDrag, { passive: false });
+    window.addEventListener('touchmove', onDrag, { passive: false });
+    window.addEventListener('touchend', endDrag);
+
+    // Смена цвета фона
+    function changeBg() {
+      bgIndex = (bgIndex + 1) % bgColors.length;
+      document.body.style.backgroundColor = bgColors[bgIndex];
+      triggerShake();
+    }
+
+    // --- РАСПОЗНАВАНИЕ РЕЧИ ---
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+    let isListening = false;
+
+    if (SpeechRecognition) {
+      recognition = new SpeechRecognition();
+      recognition.lang = 'ru-RU';
+      recognition.continuous = true;
+      recognition.interimResults = true;
+
+      recognition.onresult = (event) => {
+        const last = event.results.length - 1;
+        const text = event.results[last][0].transcript.toLowerCase();
+        statusText.textContent = 'Услышано: «' + text + '»';
+
+        if (text.includes('мегги') || text.includes('мэгги')) {
+          triggerCommand('meggy');
+        } else if (text.includes('пять звёзд') || text.includes('пять звезд') || text.includes('5 звёзд') || text.includes('5 звезд')) {
+          triggerCommand('stars5');
+        } else if (text.includes('одна звезда') || text.includes('1 звезда') || text.includes('одну звезду')) {
+          triggerCommand('star1');
+        } else if (text.includes('обычн') || text.includes('сброс') || text.includes('нормально')) {
+          triggerCommand('normal');
+        }
+      };
+
+      recognition.onend = () => {
+        if (isListening) recognition.start();
+      };
+    }
+
+    function toggleMic() {
+      if (!recognition) {
+        statusText.textContent = 'Браузер не поддерживает голос. Используйте кнопки ниже.';
+        return;
+      }
+      if (!isListening) {
+        recognition.start();
+        isListening = true;
+        micBtn.textContent = '🛑 Выключить микрофон';
+        micBtn.classList.add('listening');
+        statusText.textContent = 'Слушаю... Скажи «Мегги», «5 звёзд» или «1 звезда»';
+      } else {
+        isListening = false;
+        recognition.stop();
+        micBtn.textContent = '🎤 Включить микрофон';
+        micBtn.classList.remove('listening');
+        statusText.textContent = 'Микрофон выключен';
+      }
+    }
+  </script>
+</body>
+</html>
