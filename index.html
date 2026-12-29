@@ -33,7 +33,7 @@
       position: relative;
       width: 340px;
       max-width: 92vw;
-      margin-top: 60px;
+      margin-top: 40px;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -42,7 +42,7 @@
     .antennas {
       position: relative;
       width: 160px;
-      height: 85px;
+      height: 80px;
       z-index: 1;
       pointer-events: none;
     }
@@ -51,7 +51,7 @@
       bottom: -5px;
       left: 55px;
       width: 6px;
-      height: 95px;
+      height: 90px;
       background: #2c2f36;
       transform: rotate(-28deg);
       transform-origin: bottom center;
@@ -72,7 +72,7 @@
       bottom: -5px;
       right: 45px;
       width: 70px;
-      height: 85px;
+      height: 80px;
     }
 
     .hat {
@@ -93,7 +93,7 @@
     .tv-body {
       position: relative;
       width: 100%;
-      height: 235px;
+      height: 225px;
       background: linear-gradient(145deg, #5d626e, #3f434c);
       border-radius: 18px 18px 14px 14px;
       padding: 16px 14px 26px 16px;
@@ -172,7 +172,7 @@
     }
     .speaker {
       width: 44px;
-      height: 58px;
+      height: 54px;
       background: #2b2e36;
       border-radius: 6px;
       padding: 6px;
@@ -202,23 +202,48 @@
     }
 
     .ui-panel {
-      margin-top: 24px;
+      margin-top: 18px;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       width: 90%;
       max-width: 340px;
       z-index: 5;
     }
+
+    /* Строка текстового ввода */
+    .input-row {
+      display: flex;
+      gap: 8px;
+      width: 100%;
+    }
+    input[type="text"] {
+      flex: 1;
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: 1px solid #485063;
+      background: #2f3542;
+      color: #fff;
+      font-size: 15px;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    input[type="text"]::placeholder {
+      color: #8395a7;
+    }
+    input[type="text"]:focus {
+      border-color: #3742fa;
+    }
+
     .btn-row {
       display: flex;
       gap: 10px;
       width: 100%;
     }
     button {
-      flex: 1;
-      padding: 12px 14px;
+      padding: 11px 14px;
       border: none;
       border-radius: 12px;
       background: #3742fa;
@@ -228,6 +253,7 @@
       cursor: pointer;
       box-shadow: 0 4px 12px rgba(55, 66, 250, 0.35);
     }
+    .btn-row button { flex: 1; }
     button:active { transform: scale(0.96); }
     button.listening { background: #ff4757; box-shadow: 0 4px 12px rgba(255, 71, 87, 0.4); }
     button.secondary { background: #2f3542; box-shadow: none; border: 1px solid #485063; }
@@ -293,14 +319,22 @@
   </div>
 
   <div class="ui-panel">
-    <div id="status-text">Тапни по экрану (щелбан) или погладь пальцем</div>
+    <div id="status-text">Напиши команду, скажи в микрофон или погладь ТВ</div>
+
+    <!-- Строка текстового ввода -->
+    <div class="input-row">
+      <input type="text" id="text-input" placeholder="Напиши: Мегги, Влад, 5 звёзд..." onkeydown="if(event.key==='Enter') handleTextInput()">
+      <button onclick="handleTextInput()">Ок</button>
+    </div>
+
     <div class="btn-row">
-      <button id="mic-btn" onclick="toggleMic()">🎤 Включить микрофон</button>
-      <button class="secondary" onclick="resetHatPosition()">🎩 На место</button>
+      <button id="mic-btn" onclick="toggleMic()">🎤 Микрофон</button>
+      <button class="secondary" onclick="resetHatPosition()">🎩 Шляпу на место</button>
     </div>
 
     <div class="quick-pills">
       <span class="pill" onclick="triggerCommand('meggy')">«Мегги»</span>
+      <span class="pill" onclick="triggerCommand('vlad')">«Влад»</span>
       <span class="pill" onclick="triggerCommand('stars5')">«Пять звёзд»</span>
       <span class="pill" onclick="triggerCommand('star1')">«Одна звезда»</span>
       <span class="pill" onclick="triggerCommand('normal')">Сброс</span>
@@ -314,18 +348,24 @@
     const statusText = document.getElementById('status-text');
     const hat = document.getElementById('hat');
     const micBtn = document.getElementById('mic-btn');
+    const textInput = document.getElementById('text-input');
 
     const faces = {
-      normal: 'normal.png',             // Обычное лицо
-      meggy: 'meggy.png',               // Милое лицо (на "Мегги" и при поглаживании)
-      stars5: 'stars5.png',             // Первая реакция на "5 звёзд"
-      stars5_after: 'stars5_after.png', // Вторая реакция на "5 звёзд"
-      star1: 'star1.png',               // Недовольное лицо (на "1 звезда")
-      bonk1: 'bonk1.png',               // 1-е новое фото (реакция на щелбан)
-      bonk5: 'bonk5.png'                // 2-е новое фото (реакция на 5 ударов подряд)
+      normal: 'normal.png',
+      meggy: 'meggy.png',
+      stars5: 'stars5.png',
+      stars5_after: 'stars5_after.png',
+      star1: 'star1.png',
+      bonk1: 'bonk1.png',
+      bonk5: 'bonk5.png',
+      vlad1: 'vlad1.png',
+      vlad2: 'vlad2.png',
+      vlad3: 'vlad3.png',
+      vlad4: 'vlad4.png'
     };
 
-    let emotionTimer = null;
+    // Массив активных таймеров, чтобы цепочки анимаций не накладывались друг на друга
+    let activeTimers = [];
     const bgColors = ['#1e222b', '#2f3542', '#3d1e2d', '#1b332f', '#2c223d'];
     let bgIndex = 0;
 
@@ -343,32 +383,79 @@
       if (message !== undefined) statusText.textContent = message;
     }
 
-    function clearEmotionTimer() {
-      if (emotionTimer) {
-        clearTimeout(emotionTimer);
-        emotionTimer = null;
+    function clearAllTimers() {
+      activeTimers.forEach(id => clearTimeout(id));
+      activeTimers = [];
+    }
+
+    function addTimer(callback, delay) {
+      const id = setTimeout(callback, delay);
+      activeTimers.push(id);
+    }
+
+    // Общий обработчик фраз (работает и для голоса, и для текстового поля)
+    function processPhrase(rawText) {
+      const text = rawText.toLowerCase().trim();
+      if (!text) return;
+
+      if (text.includes('мегги') || text.includes('мэгги')) {
+        triggerCommand('meggy');
+      } else if (text.includes('влад')) {
+        triggerCommand('vlad');
+      } else if (text.includes('пять звёзд') || text.includes('пять звезд') || text.includes('5 звёзд') || text.includes('5 звезд')) {
+        triggerCommand('stars5');
+      } else if (text.includes('одна звезда') || text.includes('1 звезда') || text.includes('одну звезду')) {
+        triggerCommand('star1');
+      } else if (text.includes('обычн') || text.includes('сброс') || text.includes('нормально')) {
+        triggerCommand('normal');
+      } else {
+        statusText.textContent = 'Неизвестная команда: «' + rawText + '»';
+      }
+    }
+
+    function handleTextInput() {
+      const val = textInput.value;
+      if (val.trim()) {
+        processPhrase(val);
+        textInput.value = '';
+        textInput.blur(); // скрывает клавиатуру на iPhone
       }
     }
 
     function triggerCommand(cmd) {
-      clearEmotionTimer();
+      clearAllTimers();
 
       if (cmd === 'meggy') {
         setRawFace('meggy', 'Мегги! ★');
-        emotionTimer = setTimeout(() => {
+        addTimer(() => {
           setRawFace('normal', 'Обычный эфир');
         }, 4500);
       } 
+      else if (cmd === 'vlad') {
+        // 1-я картинка сразу
+        setRawFace('vlad1', 'Влад?! ...');
+        // Через 2 сек -> 2-я картинка
+        addTimer(() => {
+          setRawFace('vlad2', 'Подожди-ка...');
+        }, 2000);
+        // Ещё через 2 сек (итого 4 сек) -> 3-я картинка
+        addTimer(() => {
+          setRawFace('vlad3', '...');
+        }, 4000);
+        // Ещё через 1.5 сек (итого 5.5 сек) -> 4-я картинка
+        addTimer(() => {
+          setRawFace('vlad4', '*тяжёлый вздох*');
+        }, 5500);
+      }
       else if (cmd === 'pet') {
-        // Поглаживание без надписи "Мегги"
         setRawFace('meggy', 'Хм... приятно~');
-        emotionTimer = setTimeout(() => {
+        addTimer(() => {
           setRawFace('normal', 'Обычный эфир');
         }, 4000);
       }
       else if (cmd === 'stars5') {
         setRawFace('stars5', 'ПЯТЬ ЗВЁЗД! ⭐⭐⭐⭐⭐');
-        emotionTimer = setTimeout(() => {
+        addTimer(() => {
           setRawFace('stars5_after', 'АБСОЛЮТНОЕ СОВЕРШЕНСТВО!');
         }, 4000);
       } 
@@ -380,7 +467,7 @@
       }
     }
 
-    // --- ЛОГИКА ЩЕЛБАНОВ (УДАРОВ) И ПОГЛАЖИВАНИЯ ЭКРАНА ---
+    // --- ЛОГИКА ЩЕЛБАНОВ И ПОГЛАЖИВАНИЯ ЭКРАНА ---
     let hitCount = 0;
     let hitResetTimer = null;
     let isTouchingScreen = false;
@@ -401,10 +488,9 @@
       const point = e.touches ? e.touches[0] : e;
       const moveDist = Math.hypot(point.clientX - startTouchX, point.clientY - startTouchY);
 
-      // Если палец сдвинулся по экрану больше чем на 18 пикселей — это поглаживание
       if (moveDist > 18 && !isPetting) {
         isPetting = true;
-        hitCount = 0; // сбрасываем счётчик ударов
+        hitCount = 0;
         triggerCommand('pet');
       }
     }
@@ -412,18 +498,15 @@
     function handleScreenUp() {
       if (!isTouchingScreen) return;
       isTouchingScreen = false;
-
-      // Если палец не водили по экрану, значит это быстрый щелбан (удар)
       if (!isPetting) {
         registerBonk();
       }
     }
 
     function registerBonk() {
-      clearEmotionTimer();
+      clearAllTimers();
       hitCount++;
 
-      // Если пауза между ударами больше 2 секунд — счётчик начинается заново
       if (hitResetTimer) clearTimeout(hitResetTimer);
       hitResetTimer = setTimeout(() => {
         hitCount = 0;
@@ -432,12 +515,12 @@
       if (hitCount >= 5) {
         hitCount = 0;
         setRawFace('bonk5', 'ДА ХВАТИТ УЖЕ БИТЬ ПО ЭКРАНУ!');
-        emotionTimer = setTimeout(() => {
+        addTimer(() => {
           setRawFace('normal', 'Обычный эфир');
         }, 5000);
       } else {
         setRawFace('bonk1', 'Ай! Не тыкай в экран!');
-        emotionTimer = setTimeout(() => {
+        addTimer(() => {
           setRawFace('normal', 'Обычный эфир');
         }, 3000);
       }
@@ -545,18 +628,9 @@
 
       recognition.onresult = (event) => {
         const last = event.results.length - 1;
-        const text = event.results[last][0].transcript.toLowerCase();
+        const text = event.results[last][0].transcript;
         statusText.textContent = 'Услышано: «' + text + '»';
-
-        if (text.includes('мегги') || text.includes('мэгги')) {
-          triggerCommand('meggy');
-        } else if (text.includes('пять звёзд') || text.includes('пять звезд') || text.includes('5 звёзд') || text.includes('5 звезд')) {
-          triggerCommand('stars5');
-        } else if (text.includes('одна звезда') || text.includes('1 звезда') || text.includes('одну звезду')) {
-          triggerCommand('star1');
-        } else if (text.includes('обычн') || text.includes('сброс') || text.includes('нормально')) {
-          triggerCommand('normal');
-        }
+        processPhrase(text);
       };
 
       recognition.onend = () => {
@@ -566,19 +640,19 @@
 
     function toggleMic() {
       if (!recognition) {
-        statusText.textContent = 'Браузер не поддерживает голос. Используйте кнопки ниже.';
+        statusText.textContent = 'Голос не поддерживается. Используйте строку ввода.';
         return;
       }
       if (!isListening) {
         recognition.start();
         isListening = true;
-        micBtn.textContent = '🛑 Выключить микрофон';
+        micBtn.textContent = '🛑 Выключить';
         micBtn.classList.add('listening');
-        statusText.textContent = 'Слушаю... Скажи «Мегги», «5 звёзд» или «1 звезда»';
+        statusText.textContent = 'Слушаю... Скажи «Мегги», «Влад» или «5 звёзд»';
       } else {
         isListening = false;
         recognition.stop();
-        micBtn.textContent = '🎤 Включить микрофон';
+        micBtn.textContent = '🎤 Микрофон';
         micBtn.classList.remove('listening');
         statusText.textContent = 'Микрофон выключен';
       }
