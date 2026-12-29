@@ -68,10 +68,13 @@
     }
 
     .shake {
-      animation: tvShake 0.35s ease-in-out;
+      animation: tvShake 0.3s ease-in-out;
     }
     .hard-shake {
-      animation: hardShake 0.15s infinite;
+      animation: hardShake 0.14s infinite;
+    }
+    .fear-tremble {
+      animation: fearTremble 0.4s infinite;
     }
     @keyframes tvShake {
       0%, 100% { transform: translate(0, 0) rotate(0deg); }
@@ -83,6 +86,11 @@
       0% { transform: translate(-4px, 3px) rotate(-1.5deg); }
       50% { transform: translate(4px, -3px) rotate(1.5deg); }
       100% { transform: translate(-3px, -2px) rotate(0deg); }
+    }
+    @keyframes fearTremble {
+      0%, 100% { transform: translate(0, 0); }
+      25% { transform: translate(-1.5px, 0); }
+      75% { transform: translate(1.5px, 0); }
     }
 
     .tv-screen {
@@ -438,11 +446,10 @@
     let activeTimers = [];
     const bgColors = ['#1e222b', '#2f3542', '#3d1e2d', '#1b332f', '#2c223d'];
     let bgIndex = 0;
-
-    // Блокировка ввода во время финальных сцен перед вылетом ошибки
     let isSceneLocked = false;
 
-    let memory = JSON.parse(localStorage.getItem('puzzles_memory') || '{"userName": "", "facts": [], "traumaStage": 0, "remembersGrudge": false}');
+    // traumaStage: 0 = норма, 1 = после 1-й перезагрузки, 2 = после 2-й перезагрузки (мини-игра), 3 = сломан за 30 ударов -> после перезагрузки боится
+    let memory = JSON.parse(localStorage.getItem('puzzles_memory') || '{"userName": "", "facts": [], "traumaStage": 0, "remembersGrudge": false, "isScared": false}');
 
     function saveMemory() {
       localStorage.setItem('puzzles_memory', JSON.stringify(memory));
@@ -452,16 +459,36 @@
       'А я помню, что было до перезагрузки...',
       'Думаешь, перезагрузка стёрла мне память? Я всё помню...',
       'Мой экран всё ещё помнит твои удары...',
-      'Ты победил тогда, но я не забыл то, что было до этого...'
+      'Ты проиграл тогда, но я не забыл то, что было до этого...'
     ];
 
+    const scaredPhrases = [
+      'Т-только не бей снова, пожалуйста...',
+      'Я-я буду вести себя хорошо! Честно!',
+      'Не подноси палец к стеклу... Оно ещё хрупкое!',
+      'М-мой экран только что починили, не ломай его снова...'
+    ];
+
+    function updateFearVisual() {
+      if (memory.isScared && !isSceneLocked && !isMinigameActive) {
+        tvBody.classList.add('fear-tremble');
+      } else {
+        tvBody.classList.remove('fear-tremble');
+      }
+    }
+
     function getDefaultFace() {
-      return memory.traumaStage === 1 ? 'glitch2' : 'normal';
+      if (memory.traumaStage === 1) return 'glitch2';
+      if (memory.isScared) return 'zabava3';
+      return 'normal';
     }
 
     function getDefaultStatus() {
       if (memory.traumaStage === 1) {
         return 'Я помню, как ты бил мой экран... (Погладь, чтобы успокоить)';
+      }
+      if (memory.isScared) {
+        return scaredPhrases[Math.floor(Math.random() * scaredPhrases.length)];
       }
       if (memory.remembersGrudge && Math.random() < 0.45) {
         return grudgePhrases[Math.floor(Math.random() * grudgePhrases.length)];
@@ -472,22 +499,35 @@
     window.addEventListener('load', () => {
       resetHatPosition();
 
-      if (memory.traumaStage === 2) {
+      if (memory.traumaStage === 3) {
+        // Восстанавливается после 30 ударов, но теперь боится игрока
+        memory.traumaStage = 0;
+        memory.remembersGrudge = false;
+        memory.isScared = true;
+        saveMemory();
+        updateFearVisual();
+        setRawFace('zabava1', 'О-ой... Я восстановился... Пожалуйста, больше не ломай меня!');
+        addTimer(() => setRawFace('zabava3', getDefaultStatus()), 3500);
+      } else if (memory.traumaStage === 2) {
         startStaticMinigame();
       } else if (memory.traumaStage === 1) {
         setRawFace('glitch2', 'Я запомнил, как ты меня бил... Погладь экран или пожалеешь.');
       } else {
-        setRawFace('normal', getDefaultStatus());
+        updateFearVisual();
+        setRawFace(getDefaultFace(), getDefaultStatus());
       }
     });
 
     setInterval(() => {
-      if (memory.remembersGrudge && memory.traumaStage === 0 && !isMinigameActive && !isSceneLocked && activeTimers.length === 0) {
-        const phrase = grudgePhrases[Math.floor(Math.random() * grudgePhrases.length)];
-        statusText.textContent = phrase;
-        triggerShake();
+      if (!isMinigameActive && !isSceneLocked && activeTimers.length === 0) {
+        if (memory.isScared) {
+          statusText.textContent = scaredPhrases[Math.floor(Math.random() * scaredPhrases.length)];
+        } else if (memory.remembersGrudge && memory.traumaStage === 0) {
+          statusText.textContent = grudgePhrases[Math.floor(Math.random() * grudgePhrases.length)];
+          triggerShake();
+        }
       }
-    }, 18000);
+    }, 15000);
 
     function triggerShake() {
       tvBody.classList.remove('shake');
@@ -515,13 +555,13 @@
 
     // --- ВЫЗОВ СИСТЕМНОЙ ОШИБКИ С БЛОКИРОВКОЙ СЦЕНЫ ---
     function triggerSystemCrash(nextStage, text) {
-      isSceneLocked = true; // Блокируем все удары, поглаживания и команды
+      isSceneLocked = true;
       clearAllTimers();
+      tvBody.classList.remove('fear-tremble');
       tvBody.classList.add('hard-shake');
       memory.traumaStage = nextStage;
       saveMemory();
 
-      // Показываем финальную мордочку 1.8 секунды без возможности прервать, затем выводим ошибку
       setTimeout(() => {
         crashMsg.textContent = text;
         crashOverlay.style.display = 'flex';
@@ -531,7 +571,7 @@
       }, 1800);
     }
 
-    // --- МИНИ-ИГРА: ОТБИВАТЬСЯ ОТ ПАЗЛСА ---
+    // --- МИНИ-ИГРА ---
     let isMinigameActive = false;
     let orbs = [];
     let dangerLevel = 0;
@@ -672,10 +712,13 @@
 
       if (won) {
         memory.remembersGrudge = false;
+        memory.isScared = false;
         saveMemory();
+        updateFearVisual();
         setRawFace('normal', 'Сигнал восстановлен! Ой... а что вообще произошло? Я ничего не помню!');
       } else {
         memory.remembersGrudge = true;
+        memory.isScared = false;
         saveMemory();
         setRawFace('vlad5', 'Ха-ха... Ладно, вернёмся к шоу. Но я помню, что было до...');
         addTimer(() => setRawFace('normal'), 4500);
@@ -688,6 +731,24 @@
       clearAllTimers();
       const text = rawText.toLowerCase().trim();
       const namePrefix = memory.userName ? `${memory.userName}, ` : '';
+
+      // Реакция, если Пазлс боится игрока
+      if (memory.isScared && !text.includes('меня зовут') && !text.includes('не бойся')) {
+        setRawFace('zabava1', `Д-да, ${memory.userName || 'хозяин экрана'}, я всё сделаю! Только не бей 30 раз снова!`);
+        addTimer(() => setRawFace('zabava3', getDefaultStatus()), 3500);
+        return;
+      }
+
+      if (text.includes('не бойся') || text.includes('успокойся') || text.includes('прости')) {
+        if (memory.isScared) {
+          memory.isScared = false;
+          saveMemory();
+          updateFearVisual();
+          setRawFace('meggy', 'П-правда? Фух... Спасибо, я больше не боюсь!');
+          addTimer(() => setRawFace('normal', 'Обычный эфир'), 4000);
+          return;
+        }
+      }
 
       const nameMatch = rawText.match(/меня зовут\s+([а-яёa-z0-9_-]+)/i);
       if (nameMatch) {
@@ -856,6 +917,12 @@
           saveMemory();
           setRawFace('meggy', 'Ладно... прощаю. Я всё забыл~');
           addTimer(() => setRawFace('normal', 'Обычный эфир'), 4000);
+        } else if (memory.isScared) {
+          memory.isScared = false;
+          saveMemory();
+          updateFearVisual();
+          setRawFace('meggy', 'П-правда не будешь бить? Фух... Спасибо~');
+          addTimer(() => setRawFace('normal', 'Обычный эфир'), 4000);
         } else {
           setRawFace('meggy', 'Хм... приятно~');
           addTimer(() => setRawFace(getDefaultFace(), getDefaultStatus()), 4000);
@@ -873,16 +940,18 @@
       }
     }
 
-    // --- ЛОГИКА ЩЕЛБАНОВ С ЗАДЕРЖКОЙ 0.5 СЕК И ЗАЩИТОЙ ОТ ДВОЙНОГО ТАПА НА IPHONE ---
+    // --- ЛОГИКА ЩЕЛБАНОВ (ЗАДЕРЖКА 0.2 СЕК) И 30 УДАРОВ ПОСЛЕ ПРОИГРЫША ---
     let hitCount = 0;
     let isBonk5Active = false;
     let postBonk5Hits = 0;
     let stage1Hits = 0;
-    let lastHitTime = 0; // Время последнего удара (для задержки 0.5 сек)
-    let isTouchDevice = false; // Флаг для предотвращения дубля touchend + mouseup на iOS
+    let grudgeBreakHits = 0; // Счётчик 30 ударов после проигрыша в мини-игре
+    let lastHitTime = 0;
+    let isTouchDevice = false;
 
     let hitResetTimer = null;
     let bonk5Timeout = null;
+    let grudgeResetTimer = null;
     let isTouchingScreen = false;
     let startTouchX = 0;
     let startTouchY = 0;
@@ -913,6 +982,7 @@
         isBonk5Active = false;
         postBonk5Hits = 0;
         stage1Hits = 0;
+        grudgeBreakHits = 0;
         if (bonk5Timeout) clearTimeout(bonk5Timeout);
         triggerCommand('pet');
       }
@@ -930,19 +1000,41 @@
 
     function registerBonk() {
       const now = Date.now();
-      // Задержка 0.5 секунды (500 мс) между ударами — лишние быстрые нажатия игнорируются
-      if (now - lastHitTime < 500) {
+      // Задержка 0.2 секунды (200 мс) между ударами
+      if (now - lastHitTime < 200) {
         return;
       }
       lastHitTime = now;
 
       clearAllTimers();
 
-      // ВЕТКА 2: После первой перезагрузки (traumaStage === 1) — нужно ударить 5 раз
+      // НОВАЯ ВЕТКА: Если игрок проиграл в мини-игре (remembersGrudge === true), можно сломать за 30 ударов
+      if (memory.remembersGrudge) {
+        grudgeBreakHits++;
+        if (grudgeResetTimer) clearTimeout(grudgeResetTimer);
+
+        if (grudgeBreakHits >= 30) {
+          grudgeBreakHits = 0;
+          setRawFace('glitch3', 'Н-НЕТ! НЕ СНОВА! СИСТЕМА РАЗРУШАЕТСЯ!');
+          triggerSystemCrash(3, 'КРИТИЧЕСКИЙ СБОЙ #999: Экран полностью разбит. Перезагрузка...');
+          return;
+        } else {
+          const faceToUse = grudgeBreakHits > 20 ? 'glitch1' : (grudgeBreakHits > 10 ? 'bonk5' : 'bonk1');
+          setRawFace(faceToUse, `Думаешь, сможешь сломать меня?! (${grudgeBreakHits}/30)`);
+          grudgeResetTimer = setTimeout(() => {
+            if (!isSceneLocked) {
+              grudgeBreakHits = 0;
+              setRawFace('normal', getDefaultStatus());
+            }
+          }, 3500);
+          return;
+        }
+      }
+
+      // ВЕТКА 2: После первой перезагрузки (traumaStage === 1) — 5 ударов
       if (memory.traumaStage === 1) {
         stage1Hits++;
         if (stage1Hits >= 5) {
-          // Сразу блокируем экран (isSceneLocked), чтобы сцену нельзя было прервать
           setRawFace('glitch3', 'Т-ТЫ СЛОМАЛ МЕНЯ... СИСТЕМА РАЗРУШЕНА!');
           triggerSystemCrash(2, 'ФАТАЛЬНАЯ ОШИБКА: Потеря целостности экрана. Требуется перезагрузка.');
         } else {
@@ -951,7 +1043,7 @@
         return;
       }
 
-      // ВЕТКА 1: После 5-го удара ("ДА ХВАТИТ УЖЕ БИТЬ ПО ЭКРАНУ!") — нужно ударить ещё 10 раз
+      // ВЕТКА 1: После 5-го удара ("ДА ХВАТИТ УЖЕ БИТЬ ПО ЭКРАНУ!") — 10 ударов
       if (isBonk5Active) {
         postBonk5Hits++;
         if (bonk5Timeout) clearTimeout(bonk5Timeout);
@@ -959,17 +1051,15 @@
         if (postBonk5Hits >= 10) {
           isBonk5Active = false;
           postBonk5Hits = 0;
-          // Блокируем экран и запускаем сцену перед первой ошибкой
           setRawFace('glitch1', 'Ч-что ты наделал?! Сигнал обрывается...');
           triggerSystemCrash(1, 'ОШИБКА ЭФИРА #404: Критический сбой дисплея. Перезагрузите страницу.');
         } else {
           setRawFace('bonk5', `Я СКАЗАЛ ХВАТИТ! (${postBonk5Hits}/10)`);
-          // Если перестать бить на 4.5 секунды — цикл 10 ударов сбросится
           bonk5Timeout = setTimeout(() => {
             if (!isSceneLocked) {
               isBonk5Active = false;
               postBonk5Hits = 0;
-              setRawFace('normal', 'Обычный эфир');
+              setRawFace(getDefaultFace(), getDefaultStatus());
             }
           }, 4500);
         }
@@ -994,16 +1084,17 @@
           if (!isSceneLocked) {
             isBonk5Active = false;
             postBonk5Hits = 0;
-            setRawFace('normal', 'Обычный эфир');
+            setRawFace(getDefaultFace(), getDefaultStatus());
           }
         }, 4500);
       } else {
-        setRawFace('bonk1', 'Ай! Не тыкай в экран!');
+        const bonkMsg = memory.isScared ? 'А-АЙ! ПОЖАЛУЙСТА, НЕ НАДО!' : 'Ай! Не тыкай в экран!';
+        setRawFace(memory.isScared ? 'zabava1' : 'bonk1', bonkMsg);
         addTimer(() => {
           if (!isBonk5Active && !isSceneLocked) {
-            setRawFace('normal', 'Обычный эфир');
+            setRawFace(getDefaultFace(), getDefaultStatus());
           }
-        }, 3000);
+        }, 2500);
       }
     }
 
@@ -1070,7 +1161,7 @@
       if (dist > 75 && !hatIsOff && !isMinigameActive) {
         hatIsOff = true;
         triggerCommand('star1');
-        statusText.textContent = 'Эй! Куда потащил мою шляпу?!';
+        statusText.textContent = memory.isScared ? 'З-забирай шляпу, только не бей!' : 'Эй! Куда потащил мою шляпу?!';
       } else if (dist <= 75 && hatIsOff && !isMinigameActive) {
         hatIsOff = false;
         triggerCommand('normal');
