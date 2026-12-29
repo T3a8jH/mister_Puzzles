@@ -39,7 +39,6 @@
       align-items: center;
     }
 
-    /* Шляпа-котелок с белой лентой и торчащими из неё антеннами */
     .hat {
       position: fixed;
       width: 155px;
@@ -167,7 +166,7 @@
     }
 
     .ui-panel {
-      margin-top: 18px;
+      margin-top: 16px;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -224,9 +223,14 @@
 
     #status-text {
       font-size: 14px;
-      color: #a4b0be;
+      color: #dfe4ea;
       text-align: center;
-      min-height: 20px;
+      min-height: 36px;
+      line-height: 1.3;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 6px;
     }
 
     .quick-pills {
@@ -247,24 +251,14 @@
 </head>
 <body>
 
-  <!-- Шляпа с белой лентой и торчащими из неё антеннами -->
   <div class="hat" id="hat">
     <svg viewBox="0 0 160 140" width="100%" height="100%">
-      <!-- Левая прямая антенна -->
       <line x1="68" y1="75" x2="36" y2="14" stroke="#2c2f36" stroke-width="6" stroke-linecap="round"/>
       <line x1="26" y1="18" x2="46" y2="10" stroke="#2c2f36" stroke-width="6" stroke-linecap="round"/>
-      
-      <!-- Правая зигзагообразная антенна -->
       <polyline points="92,75 106,46 118,54 134,18" fill="none" stroke="#2c2f36" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
       <circle cx="134" cy="18" r="6" fill="#2c2f36"/>
-
-      <!-- Купол шляпы-котелка -->
       <path d="M 38 112 C 38 68, 122 68, 122 112 Z" fill="#1e2026" stroke="#0f1014" stroke-width="3"/>
-      
-      <!-- Белая перевязка (лента) -->
       <path d="M 39 101 Q 80 107 121 101 L 122 111 Q 80 117 38 111 Z" fill="#f5f6fa"/>
-      
-      <!-- Поля шляпы -->
       <ellipse cx="80" cy="115" rx="64" ry="15" fill="#252830" stroke="#0f1014" stroke-width="3"/>
     </svg>
   </div>
@@ -289,9 +283,8 @@
   </div>
 
   <div class="ui-panel">
-    <div id="status-text">Напиши команду, скажи в микрофон или погладь ТВ</div>
+    <div id="status-text">Добро пожаловать в эфир Puzzlevision!</div>
 
-    <!-- Подсказка в поле ввода только про 3 команды -->
     <div class="input-row">
       <input type="text" id="text-input" placeholder="5 звёзд, 1 звезда, Мегги..." onkeydown="if(event.key==='Enter') handleTextInput()">
       <button onclick="handleTextInput()">Ок</button>
@@ -302,7 +295,6 @@
       <button class="secondary" onclick="resetHatPosition()">🎩 Шляпу на место</button>
     </div>
 
-    <!-- Быстрые кнопки только для 3 команд -->
     <div class="quick-pills">
       <span class="pill" onclick="triggerCommand('stars5')">5 звёзд</span>
       <span class="pill" onclick="triggerCommand('star1')">1 звезда</span>
@@ -331,6 +323,10 @@
       vlad2: 'vlad2.png',
       vlad3: 'vlad3.png',
       vlad4: 'vlad4.png',
+      vlad5: 'vlad5.png',
+      zabava1: 'zabava1.png',
+      zabava2: 'zabava2.png',
+      zabava3: 'zabava3.png',
       insult1: 'insult1.png',
       insult2: 'insult2.png',
       insult3: 'insult3.png'
@@ -339,6 +335,20 @@
     let activeTimers = [];
     const bgColors = ['#1e222b', '#2f3542', '#3d1e2d', '#1b332f', '#2c223d'];
     let bgIndex = 0;
+
+    // --- ПАМЯТЬ МИСТЕРА ПАЗЛСА ---
+    let memory = JSON.parse(localStorage.getItem('puzzles_memory') || '{"userName": "", "mood": 0, "facts": []}');
+
+    function saveMemory() {
+      localStorage.setItem('puzzles_memory', JSON.stringify(memory));
+    }
+
+    window.addEventListener('load', () => {
+      resetHatPosition();
+      if (memory.userName) {
+        statusText.textContent = `С возвращением на шоу, ${memory.userName}!`;
+      }
+    });
 
     function triggerShake() {
       tvBody.classList.remove('shake');
@@ -364,6 +374,102 @@
       activeTimers.push(id);
     }
 
+    // --- ДИАЛОГОВЫЙ ИИ В ХАРАКТЕРЕ МИСТЕРА ПАЗЛСА ---
+    function askMrPuzzles(rawText) {
+      clearAllTimers();
+      const text = rawText.toLowerCase().trim();
+      const namePrefix = memory.userName ? `${memory.userName}, ` : '';
+
+      // 1. Запоминание имени ("меня зовут Аня")
+      const nameMatch = rawText.match(/меня зовут\s+([а-яёa-z0-9_-]+)/i);
+      if (nameMatch) {
+        const newName = nameMatch[1].charAt(0).toUpperCase() + nameMatch[1].slice(1);
+        memory.userName = newName;
+        saveMemory();
+        setRawFace('meggy', `Приятно познакомиться, ${newName}! Я запомню это для титров!`);
+        addTimer(() => setRawFace('normal'), 4500);
+        return;
+      }
+
+      // 2. Запоминание любимых вещей ("я люблю ...", "мне нравится ...")
+      const likeMatch = rawText.match(/(?:я люблю|мне нравится)\s+(.+)/i);
+      if (likeMatch) {
+        const thing = likeMatch[1].replace(/[.!?]+$/, '');
+        memory.facts.push(thing);
+        saveMemory();
+        setRawFace('stars5', `О, ${namePrefix}обожаешь ${thing}? Отличный вкус для зрителя!`);
+        addTimer(() => setRawFace('normal'), 4500);
+        return;
+      }
+
+      // 3. Проверка памяти ("кто я", "как меня зовут", "что ты помнишь")
+      if (text.includes('как меня зовут') || text.includes('кто я') || text.includes('помнишь')) {
+        if (memory.userName) {
+          const extra = memory.facts.length > 0 ? ` И я помню, что тебе нравится: ${memory.facts[memory.facts.length - 1]}.` : '';
+          setRawFace('vlad5', `Конечно! Ты — ${memory.userName}.${extra}`);
+        } else {
+          setRawFace('zabava3', 'Хм... Ты ещё не представился! Напиши «Меня зовут...»');
+        }
+        return;
+      }
+
+      // 4. Приветствия
+      if (text.includes('привет') || text.includes('здравствуй') || text.includes('ку') || text.includes('хай')) {
+        setRawFace('meggy', `Приветствую в эфире, ${memory.userName || 'дорогой зритель'}!`);
+        addTimer(() => setRawFace('normal'), 4000);
+        return;
+      }
+
+      // 5. Вопросы про дела и самочувствие
+      if (text.includes('как дела') || text.includes('как ты') || text.includes('что делаешь')) {
+        setRawFace('vlad5', `${namePrefix}готовлю новый выпуск Puzzlevision! Рейтинги сами себя не поднимут.`);
+        return;
+      }
+
+      // 6. Вопросы про личность Пазлса
+      if (text.includes('кто ты') || text.includes('что ты')) {
+        setRawFace('stars5_after', 'Я — Мистер Пазлс! Режиссёр, звезда экрана и твой лучший телеведущий!');
+        return;
+      }
+
+      // 7. Комплименты
+      if (text.includes('крут') || text.includes('молодец') || text.includes('лучший') || text.includes('люблю тебя') || text.includes('красив')) {
+        memory.mood++;
+        saveMemory();
+        setRawFace('stars5', `О, ${namePrefix}ты знаешь толк в настоящем искусстве! ⭐⭐⭐⭐⭐`);
+        addTimer(() => setRawFace('normal'), 4500);
+        return;
+      }
+
+      // 8. Оскорбления / грубость
+      if (text.includes('еблан') || text.includes('иблан') || text.includes('долбаеб') || text.includes('долбоёб') || text.includes('уебан') || text.includes('дебил') || text.includes('идиот') || text.includes('дурак') || text.includes('тупой')) {
+        triggerCommand('insult');
+        return;
+      }
+
+      // 9. Вопросы с вопросительным знаком
+      if (text.includes('?')) {
+        const answers = [
+          { face: 'zabava3', msg: `${namePrefix}интересный вопрос... Но по сценарию об этом говорить рано!` },
+          { face: 'vlad5', msg: `Хм, ${namePrefix}даже мои антенны не ловят ответ на это!` },
+          { face: 'normal', msg: `Всё ради шоу, ${memory.userName || 'мой друг'}! Только ради шоу.` }
+        ];
+        const pick = answers[Math.floor(Math.random() * answers.length)];
+        setRawFace(pick.face, pick.msg);
+        return;
+      }
+
+      // 10. Общие фразы
+      const generic = [
+        { face: 'normal', msg: `Записал в сценарий, ${memory.userName || 'зритель'}!` },
+        { face: 'vlad5', msg: `Продолжай, ${namePrefix}камеры всё снимают...` },
+        { face: 'meggy', msg: `Звучит как отличный сюжет для новой серии!` }
+      ];
+      const pick = generic[Math.floor(Math.random() * generic.length)];
+      setRawFace(pick.face, pick.msg);
+    }
+
+    // --- ОБРАБОТКА КОМАНД И ТЕКСТА ---
     function processPhrase(rawText) {
       const text = rawText.toLowerCase().trim();
       if (!text) return;
@@ -372,16 +478,19 @@
         triggerCommand('meggy');
       } else if (text.includes('влад')) {
         triggerCommand('vlad');
-      } else if (text.includes('еблан') || text.includes('иблан') || text.includes('долбаеб') || text.includes('долбоёб') || text.includes('уебан') || text.includes('дебил') || text.includes('идиот')) {
-        triggerCommand('insult');
+      } else if (text.includes('забава')) {
+        triggerCommand('zabava');
+      } else if (text.includes('марио')) {
+        triggerCommand('mario');
       } else if (text.includes('пять звёзд') || text.includes('пять звезд') || text.includes('5 звёзд') || text.includes('5 звезд')) {
         triggerCommand('stars5');
       } else if (text.includes('одна звезда') || text.includes('1 звезда') || text.includes('одну звезду')) {
         triggerCommand('star1');
-      } else if (text.includes('обычн') || text.includes('сброс') || text.includes('нормально')) {
+      } else if (text === 'сброс' || text === 'обычный') {
         triggerCommand('normal');
       } else {
-        statusText.textContent = 'Неизвестная команда: «' + rawText + '»';
+        // Если это не спец-команда — отвечает ИИ Пазлса
+        askMrPuzzles(rawText);
       }
     }
 
@@ -414,19 +523,34 @@
         addTimer(() => {
           setRawFace('vlad4', '*тяжёлый вздох*');
         }, 5500);
+        // Через 3 секунды после тяжёлого вздоха -> 1-я новая картинка (остаётся)
+        addTimer(() => {
+          setRawFace('vlad5', 'Ох, ну ладно...');
+        }, 8500);
+      }
+      else if (cmd === 'zabava') {
+        // Сразу 2-я новая картинка
+        setRawFace('zabava1', 'Ч-что?! Забава?!');
+        // Через 2 секунды -> 3-я картинка
+        addTimer(() => {
+          setRawFace('zabava2', '...');
+        }, 2000);
+        // Ещё через 1.5 секунды (итого 3.5 сек) -> 4-я картинка
+        addTimer(() => {
+          setRawFace('zabava3', 'Кхм... Неловко вышло.');
+        }, 3500);
+      }
+      else if (cmd === 'mario') {
+        setRawFace('zabava3', 'Марио?! Опять он всё испортит...');
       }
       else if (cmd === 'insult') {
-        // 1-е фото сразу
         setRawFace('insult1', 'Что ты сейчас сказал?!');
-        // Через 2 секунды -> 2-е фото
         addTimer(() => {
           setRawFace('insult2', 'Ты серьёзно?!');
         }, 2000);
-        // Ещё через 1.5 секунды (итого 3.5 сек) -> 3-е фото
         addTimer(() => {
           setRawFace('insult3', 'Сам такой!');
         }, 3500);
-        // Через 3 секунды после 3-го фото -> возврат в обычное
         addTimer(() => {
           setRawFace('normal', 'Обычный эфир');
         }, 6500);
@@ -534,7 +658,6 @@
       }
     }
 
-    window.addEventListener('load', resetHatPosition);
     window.addEventListener('resize', resetHatPosition);
 
     function startDrag(e) {
@@ -613,7 +736,6 @@
       recognition.onresult = (event) => {
         const last = event.results.length - 1;
         const text = event.results[last][0].transcript;
-        statusText.textContent = 'Услышано: «' + text + '»';
         processPhrase(text);
       };
 
@@ -632,7 +754,7 @@
         isListening = true;
         micBtn.textContent = '🛑 Выключить';
         micBtn.classList.add('listening');
-        statusText.textContent = 'Слушаю... Скажи «5 звёзд», «1 звезда» или «Мегги»';
+        statusText.textContent = 'Слушаю... Поговори со мной!';
       } else {
         isListening = false;
         recognition.stop();
