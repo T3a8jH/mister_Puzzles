@@ -105,7 +105,6 @@
       pointer-events: none;
     }
 
-    /* Холст для помех и мини-игры внутри экрана */
     #game-canvas {
       position: absolute;
       inset: 0;
@@ -267,7 +266,6 @@
       cursor: pointer;
     }
 
-    /* Оверлей системной ошибки */
     #crash-overlay {
       position: fixed;
       inset: 0;
@@ -304,7 +302,6 @@
       width: 100%;
     }
 
-    /* Полоска здоровья/защиты в мини-игре */
     #minigame-hud {
       display: none;
       width: 100%;
@@ -330,7 +327,6 @@
 </head>
 <body>
 
-  <!-- Экран системного сбоя -->
   <div id="crash-overlay">
     <div class="crash-box">
       <h2>⚠️ CRITICAL SIGNAL ERROR</h2>
@@ -339,7 +335,6 @@
     </div>
   </div>
 
-  <!-- Шляпа -->
   <div class="hat" id="hat">
     <svg viewBox="0 0 160 140" width="100%" height="100%">
       <line x1="68" y1="75" x2="36" y2="14" stroke="#2c2f36" stroke-width="6" stroke-linecap="round"/>
@@ -375,13 +370,11 @@
   <div class="ui-panel">
     <div id="status-text">Добро пожаловать в эфир Puzzlevision!</div>
 
-    <!-- HUD мини-игры (показывается только во время битвы с помехами) -->
     <div id="minigame-hud">
       <div style="font-size: 13px; color: #ff6b81; font-weight: 600;" id="game-timer-text">Отбивайся! Тапай по красным сферам (15с)</div>
       <div class="bar-wrap"><div id="danger-bar"></div></div>
     </div>
 
-    <!-- Обычное управление -->
     <div id="normal-controls" style="width: 100%; display: flex; flex-direction: column; gap: 10px; align-items: center;">
       <div class="input-row">
         <input type="text" id="text-input" placeholder="5 звёзд, 1 звезда, Мегги..." onkeydown="if(event.key==='Enter') handleTextInput()">
@@ -446,8 +439,9 @@
     const bgColors = ['#1e222b', '#2f3542', '#3d1e2d', '#1b332f', '#2c223d'];
     let bgIndex = 0;
 
-    // --- ПАМЯТЬ ПАЗЛСА И СЮЖЕТНЫЕ СОСТОЯНИЯ ---
-    // traumaStage: 0 = норма, 1 = после 1-й перезагрузки (glitch2), 2 = после 2-й перезагрузки (мини-игра)
+    // Блокировка ввода во время финальных сцен перед вылетом ошибки
+    let isSceneLocked = false;
+
     let memory = JSON.parse(localStorage.getItem('puzzles_memory') || '{"userName": "", "facts": [], "traumaStage": 0, "remembersGrudge": false}');
 
     function saveMemory() {
@@ -479,19 +473,16 @@
       resetHatPosition();
 
       if (memory.traumaStage === 2) {
-        // Запуск режима помех и мини-игры после 2-й перезагрузки
         startStaticMinigame();
       } else if (memory.traumaStage === 1) {
-        // Состояние после 1-й перезагрузки (2-е фото)
         setRawFace('glitch2', 'Я запомнил, как ты меня бил... Погладь экран или пожалеешь.');
       } else {
         setRawFace('normal', getDefaultStatus());
       }
     });
 
-    // Периодическое напоминание, если игрок проиграл в мини-игре
     setInterval(() => {
-      if (memory.remembersGrudge && memory.traumaStage === 0 && !isMinigameActive && activeTimers.length === 0) {
+      if (memory.remembersGrudge && memory.traumaStage === 0 && !isMinigameActive && !isSceneLocked && activeTimers.length === 0) {
         const phrase = grudgePhrases[Math.floor(Math.random() * grudgePhrases.length)];
         statusText.textContent = phrase;
         triggerShake();
@@ -522,24 +513,25 @@
       activeTimers.push(id);
     }
 
-    // --- ВЫЗОВ СИСТЕМНОЙ ОШИБКИ И ПЕРЕЗАГРУЗКИ ---
+    // --- ВЫЗОВ СИСТЕМНОЙ ОШИБКИ С БЛОКИРОВКОЙ СЦЕНЫ ---
     function triggerSystemCrash(nextStage, text) {
+      isSceneLocked = true; // Блокируем все удары, поглаживания и команды
       clearAllTimers();
       tvBody.classList.add('hard-shake');
       memory.traumaStage = nextStage;
       saveMemory();
 
-      addTimer(() => {
+      // Показываем финальную мордочку 1.8 секунды без возможности прервать, затем выводим ошибку
+      setTimeout(() => {
         crashMsg.textContent = text;
         crashOverlay.style.display = 'flex';
-        // Автоматическая перезагрузка через 3.5 секунды, если пользователь не нажал кнопку сам
         setTimeout(() => {
           location.reload();
         }, 3500);
-      }, 1200);
+      }, 1800);
     }
 
-    // --- МИНИ-ИГРА: ОТБИВАТЬСЯ ОТ ПАЗЛСА НА ФОНЕ ПОМЕХ ---
+    // --- МИНИ-ИГРА: ОТБИВАТЬСЯ ОТ ПАЗЛСА ---
     let isMinigameActive = false;
     let orbs = [];
     let dangerLevel = 0;
@@ -564,7 +556,6 @@
       timeLeft = 15;
       updateDangerBar();
 
-      // Спавн красных сфер-атак
       spawnIntervalId = setInterval(() => {
         if (!isMinigameActive) return;
         orbs.push({
@@ -576,13 +567,12 @@
         });
       }, 650);
 
-      // Таймер выживания (15 секунд)
       countdownIntervalId = setInterval(() => {
         if (!isMinigameActive) return;
         timeLeft--;
         gameTimerText.textContent = `Отбивайся! Тапай по красным сферам (${timeLeft}с)`;
         if (timeLeft <= 0) {
-          finishMinigame(true); // Победа!
+          finishMinigame(true);
         }
       }, 1000);
 
@@ -591,7 +581,6 @@
         const w = gameCanvas.width;
         const h = gameCanvas.height;
 
-        // 1. Рисуем помехи (белый шум)
         const imgData = ctx.createImageData(w, h);
         const data = imgData.data;
         for (let i = 0; i < data.length; i += 4) {
@@ -603,11 +592,9 @@
         }
         ctx.putImageData(imgData, 0, 0);
 
-        // Тёмный полупрозрачный слой для контраста
         ctx.fillStyle = 'rgba(10, 15, 30, 0.45)';
         ctx.fillRect(0, 0, w, h);
 
-        // 2. Рисуем атакующие сферы
         for (let i = orbs.length - 1; i >= 0; i--) {
           const o = orbs[i];
           o.r += o.growSpeed;
@@ -620,7 +607,6 @@
           ctx.strokeStyle = '#ffffff';
           ctx.stroke();
 
-          // Символ глаза/помех внутри сферы
           ctx.fillStyle = '#000';
           ctx.beginPath();
           ctx.arc(o.x, o.y, o.r * 0.35, 0, Math.PI * 2);
@@ -632,7 +618,7 @@
             triggerShake();
             updateDangerBar();
             if (dangerLevel >= 100) {
-              finishMinigame(false); // Проигрыш!
+              finishMinigame(false);
               return;
             }
           }
@@ -647,7 +633,6 @@
       dangerBar.style.width = Math.min(100, Math.max(0, dangerLevel)) + '%';
     }
 
-    // Обработка нажатий по сферам в мини-игре
     function handleGameTap(e) {
       if (!isMinigameActive) return;
       e.preventDefault();
@@ -686,12 +671,10 @@
       memory.traumaStage = 0;
 
       if (won) {
-        // Выиграли: Пазлс всё забывает!
         memory.remembersGrudge = false;
         saveMemory();
         setRawFace('normal', 'Сигнал восстановлен! Ой... а что вообще произошло? Я ничего не помню!');
       } else {
-        // Проиграли: всё возвращается, но он помнит и напоминает
         memory.remembersGrudge = true;
         saveMemory();
         setRawFace('vlad5', 'Ха-ха... Ладно, вернёмся к шоу. Но я помню, что было до...');
@@ -699,8 +682,9 @@
       }
     }
 
-    // --- ДИАЛОГОВЫЙ ИИ В ХАРАКТЕРЕ МИСТЕРА ПАЗЛСА ---
+    // --- ДИАЛОГОВЫЙ ИИ ---
     function askMrPuzzles(rawText) {
+      if (isSceneLocked) return;
       clearAllTimers();
       const text = rawText.toLowerCase().trim();
       const namePrefix = memory.userName ? `${memory.userName}, ` : '';
@@ -801,7 +785,7 @@
     }
 
     function processPhrase(rawText) {
-      if (isMinigameActive) return;
+      if (isMinigameActive || isSceneLocked) return;
       const text = rawText.toLowerCase().trim();
       if (!text) return;
 
@@ -834,7 +818,7 @@
     }
 
     function triggerCommand(cmd) {
-      if (isMinigameActive) return;
+      if (isMinigameActive || isSceneLocked) return;
       clearAllTimers();
 
       if (cmd === 'meggy') {
@@ -865,10 +849,10 @@
         addTimer(() => setRawFace(getDefaultFace(), getDefaultStatus()), 6500);
       }
       else if (cmd === 'pet') {
-        // Если погладить на этапе после 1-й перезагрузки -> Пазлс успокаивается и забывает!
         if (memory.traumaStage === 1) {
           memory.traumaStage = 0;
           postBonk5Hits = 0;
+          stage1Hits = 0;
           saveMemory();
           setRawFace('meggy', 'Ладно... прощаю. Я всё забыл~');
           addTimer(() => setRawFace('normal', 'Обычный эфир'), 4000);
@@ -889,20 +873,26 @@
       }
     }
 
-    // --- ЛОГИКА ЩЕЛБАНОВ И ПОГЛАЖИВАНИЯ ЭКРАНА ---
+    // --- ЛОГИКА ЩЕЛБАНОВ С ЗАДЕРЖКОЙ 0.5 СЕК И ЗАЩИТОЙ ОТ ДВОЙНОГО ТАПА НА IPHONE ---
     let hitCount = 0;
     let isBonk5Active = false;
     let postBonk5Hits = 0;
     let stage1Hits = 0;
+    let lastHitTime = 0; // Время последнего удара (для задержки 0.5 сек)
+    let isTouchDevice = false; // Флаг для предотвращения дубля touchend + mouseup на iOS
 
     let hitResetTimer = null;
+    let bonk5Timeout = null;
     let isTouchingScreen = false;
     let startTouchX = 0;
     let startTouchY = 0;
     let isPetting = false;
 
     function handleScreenDown(e) {
-      if (isMinigameActive) return;
+      if (isMinigameActive || isSceneLocked) return;
+      if (e.type === 'touchstart') isTouchDevice = true;
+      if (e.type === 'mousedown' && isTouchDevice) return;
+
       isTouchingScreen = true;
       isPetting = false;
       const point = e.touches ? e.touches[0] : e;
@@ -911,22 +901,27 @@
     }
 
     function handleScreenMove(e) {
-      if (!isTouchingScreen || isMinigameActive) return;
+      if (!isTouchingScreen || isMinigameActive || isSceneLocked) return;
+      if (e.type === 'mousemove' && isTouchDevice) return;
+
       const point = e.touches ? e.touches[0] : e;
       const moveDist = Math.hypot(point.clientX - startTouchX, point.clientY - startTouchY);
 
-      if (moveDist > 18 && !isPetting) {
+      if (moveDist > 22 && !isPetting) {
         isPetting = true;
         hitCount = 0;
         isBonk5Active = false;
         postBonk5Hits = 0;
         stage1Hits = 0;
+        if (bonk5Timeout) clearTimeout(bonk5Timeout);
         triggerCommand('pet');
       }
     }
 
-    function handleScreenUp() {
-      if (!isTouchingScreen || isMinigameActive) return;
+    function handleScreenUp(e) {
+      if (!isTouchingScreen || isMinigameActive || isSceneLocked) return;
+      if (e.type === 'mouseup' && isTouchDevice) return;
+
       isTouchingScreen = false;
       if (!isPetting) {
         registerBonk();
@@ -934,13 +929,20 @@
     }
 
     function registerBonk() {
+      const now = Date.now();
+      // Задержка 0.5 секунды (500 мс) между ударами — лишние быстрые нажатия игнорируются
+      if (now - lastHitTime < 500) {
+        return;
+      }
+      lastHitTime = now;
+
       clearAllTimers();
 
-      // ВЕТКА 2: Если мы уже после первой перезагрузки (traumaStage === 1) и снова бьём
+      // ВЕТКА 2: После первой перезагрузки (traumaStage === 1) — нужно ударить 5 раз
       if (memory.traumaStage === 1) {
         stage1Hits++;
         if (stage1Hits >= 5) {
-          // Выводим 3-ю картинку и вызываем вторую ошибку
+          // Сразу блокируем экран (isSceneLocked), чтобы сцену нельзя было прервать
           setRawFace('glitch3', 'Т-ТЫ СЛОМАЛ МЕНЯ... СИСТЕМА РАЗРУШЕНА!');
           triggerSystemCrash(2, 'ФАТАЛЬНАЯ ОШИБКА: Потеря целостности экрана. Требуется перезагрузка.');
         } else {
@@ -949,17 +951,27 @@
         return;
       }
 
-      // ВЕТКА 1: Если уже сработало "ДА ХВАТИТ УЖЕ БИТЬ ПО ЭКРАНУ!" — считаем 10 ударов
+      // ВЕТКА 1: После 5-го удара ("ДА ХВАТИТ УЖЕ БИТЬ ПО ЭКРАНУ!") — нужно ударить ещё 10 раз
       if (isBonk5Active) {
         postBonk5Hits++;
+        if (bonk5Timeout) clearTimeout(bonk5Timeout);
+
         if (postBonk5Hits >= 10) {
           isBonk5Active = false;
           postBonk5Hits = 0;
-          // Выводим 1-ю картинку и вызываем первую ошибку
+          // Блокируем экран и запускаем сцену перед первой ошибкой
           setRawFace('glitch1', 'Ч-что ты наделал?! Сигнал обрывается...');
           triggerSystemCrash(1, 'ОШИБКА ЭФИРА #404: Критический сбой дисплея. Перезагрузите страницу.');
         } else {
           setRawFace('bonk5', `Я СКАЗАЛ ХВАТИТ! (${postBonk5Hits}/10)`);
+          // Если перестать бить на 4.5 секунды — цикл 10 ударов сбросится
+          bonk5Timeout = setTimeout(() => {
+            if (!isSceneLocked) {
+              isBonk5Active = false;
+              postBonk5Hits = 0;
+              setRawFace('normal', 'Обычный эфир');
+            }
+          }, 4500);
         }
         return;
       }
@@ -976,16 +988,21 @@
         isBonk5Active = true;
         postBonk5Hits = 0;
         setRawFace('bonk5', 'ДА ХВАТИТ УЖЕ БИТЬ ПО ЭКРАНУ!');
-        // Даём 6 секунд на то, чтобы продолжить бить 10 раз; если перестать — успокоится
-        addTimer(() => {
-          isBonk5Active = false;
-          postBonk5Hits = 0;
-          setRawFace('normal', 'Обычный эфир');
-        }, 6000);
+
+        if (bonk5Timeout) clearTimeout(bonk5Timeout);
+        bonk5Timeout = setTimeout(() => {
+          if (!isSceneLocked) {
+            isBonk5Active = false;
+            postBonk5Hits = 0;
+            setRawFace('normal', 'Обычный эфир');
+          }
+        }, 4500);
       } else {
         setRawFace('bonk1', 'Ай! Не тыкай в экран!');
         addTimer(() => {
-          setRawFace('normal', 'Обычный эфир');
+          if (!isBonk5Active && !isSceneLocked) {
+            setRawFace('normal', 'Обычный эфир');
+          }
         }, 3000);
       }
     }
@@ -995,8 +1012,8 @@
     window.addEventListener('mouseup', handleScreenUp);
 
     tvScreen.addEventListener('touchstart', handleScreenDown, { passive: true });
-    tvScreen.addEventListener('touchmove', handleScreenMove, { passive: true });
-    tvScreen.addEventListener('touchend', handleScreenUp);
+    window.addEventListener('touchmove', handleScreenMove, { passive: true });
+    window.addEventListener('touchend', handleScreenUp);
 
     // --- ПЕРЕТАСКИВАНИЕ ШЛЯПЫ ---
     let isDragging = false;
@@ -1008,7 +1025,7 @@
       const rect = tvBody.getBoundingClientRect();
       hat.style.left = (rect.left + 10) + 'px';
       hat.style.top = (rect.top - 112) + 'px';
-      if (hatIsOff) {
+      if (hatIsOff && !isSceneLocked) {
         hatIsOff = false;
         triggerCommand('normal');
       }
@@ -1017,6 +1034,7 @@
     window.addEventListener('resize', resetHatPosition);
 
     function startDrag(e) {
+      if (isSceneLocked) return;
       isDragging = true;
       const clientX = e.touches ? e.touches[0].clientX : e.clientX;
       const clientY = e.touches ? e.touches[0].clientY : e.clientY;
@@ -1026,7 +1044,7 @@
     }
 
     function onDrag(e) {
-      if (!isDragging) return;
+      if (!isDragging || isSceneLocked) return;
       e.preventDefault();
 
       const clientX = e.touches ? e.touches[0].clientX : e.clientX;
@@ -1073,6 +1091,7 @@
     window.addEventListener('touchend', endDrag);
 
     function changeBg() {
+      if (isSceneLocked) return;
       bgIndex = (bgIndex + 1) % bgColors.length;
       document.body.style.backgroundColor = bgColors[bgIndex];
       triggerShake();
@@ -1101,6 +1120,7 @@
     }
 
     function toggleMic() {
+      if (isSceneLocked) return;
       if (!recognition) {
         statusText.textContent = 'Голос не поддерживается. Используйте строку ввода.';
         return;
