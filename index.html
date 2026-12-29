@@ -33,61 +33,26 @@
       position: relative;
       width: 340px;
       max-width: 92vw;
-      margin-top: 40px;
+      margin-top: 85px;
       display: flex;
       flex-direction: column;
       align-items: center;
     }
 
-    .antennas {
-      position: relative;
-      width: 160px;
-      height: 80px;
-      z-index: 1;
-      pointer-events: none;
-    }
-    .antenna-left {
-      position: absolute;
-      bottom: -5px;
-      left: 55px;
-      width: 6px;
-      height: 90px;
-      background: #2c2f36;
-      transform: rotate(-28deg);
-      transform-origin: bottom center;
-      border-radius: 3px;
-    }
-    .antenna-left::after {
-      content: '';
-      position: absolute;
-      top: -6px;
-      left: -6px;
-      width: 18px;
-      height: 7px;
-      background: #2c2f36;
-      border-radius: 4px;
-    }
-    .antenna-right {
-      position: absolute;
-      bottom: -5px;
-      right: 45px;
-      width: 70px;
-      height: 80px;
-    }
-
+    /* Шляпа-котелок с белой лентой и торчащими из неё антеннами */
     .hat {
       position: fixed;
-      width: 95px;
-      height: 75px;
+      width: 155px;
+      height: 135px;
       z-index: 100;
       cursor: grab;
       touch-action: none;
-      transform: rotate(-14deg);
+      transform: rotate(-10deg);
       filter: drop-shadow(0 6px 8px rgba(0,0,0,0.45));
     }
     .hat:active {
       cursor: grabbing;
-      transform: rotate(-10deg) scale(1.05);
+      transform: rotate(-6deg) scale(1.04);
     }
 
     .tv-body {
@@ -212,7 +177,6 @@
       z-index: 5;
     }
 
-    /* Строка текстового ввода */
     .input-row {
       display: flex;
       gap: 8px;
@@ -269,13 +233,13 @@
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
-      gap: 6px;
+      gap: 8px;
     }
     .pill {
       background: rgba(255,255,255,0.08);
-      padding: 6px 11px;
+      padding: 6px 12px;
       border-radius: 20px;
-      font-size: 12px;
+      font-size: 13px;
       color: #ced6e0;
       cursor: pointer;
     }
@@ -283,23 +247,29 @@
 </head>
 <body>
 
+  <!-- Шляпа с белой лентой и торчащими из неё антеннами -->
   <div class="hat" id="hat">
-    <svg viewBox="0 0 100 80" width="100%" height="100%">
-      <polygon points="25,10 75,10 82,58 18,58" fill="#1e2026" stroke="#0f1014" stroke-width="3"/>
-      <rect x="21" y="44" width="58" height="12" fill="#e84118"/>
-      <ellipse cx="50" cy="60" rx="46" ry="12" fill="#252830" stroke="#0f1014" stroke-width="3"/>
+    <svg viewBox="0 0 160 140" width="100%" height="100%">
+      <!-- Левая прямая антенна -->
+      <line x1="68" y1="75" x2="36" y2="14" stroke="#2c2f36" stroke-width="6" stroke-linecap="round"/>
+      <line x1="26" y1="18" x2="46" y2="10" stroke="#2c2f36" stroke-width="6" stroke-linecap="round"/>
+      
+      <!-- Правая зигзагообразная антенна -->
+      <polyline points="92,75 106,46 118,54 134,18" fill="none" stroke="#2c2f36" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="134" cy="18" r="6" fill="#2c2f36"/>
+
+      <!-- Купол шляпы-котелка -->
+      <path d="M 38 112 C 38 68, 122 68, 122 112 Z" fill="#1e2026" stroke="#0f1014" stroke-width="3"/>
+      
+      <!-- Белая перевязка (лента) -->
+      <path d="M 39 101 Q 80 107 121 101 L 122 111 Q 80 117 38 111 Z" fill="#f5f6fa"/>
+      
+      <!-- Поля шляпы -->
+      <ellipse cx="80" cy="115" rx="64" ry="15" fill="#252830" stroke="#0f1014" stroke-width="3"/>
     </svg>
   </div>
 
   <div class="tv-wrapper" id="tv-wrapper">
-    <div class="antennas">
-      <div class="antenna-left"></div>
-      <svg class="antenna-right" viewBox="0 0 70 85">
-        <polyline points="5,85 28,45 42,55 62,15" fill="none" stroke="#2c2f36" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-        <circle cx="62" cy="15" r="7" fill="#2c2f36"/>
-      </svg>
-    </div>
-
     <div class="tv-body" id="tv-body">
       <div class="tv-screen" id="tv-screen">
         <img id="face-img" src="normal.png" alt="Экран Пазлса">
@@ -321,9 +291,9 @@
   <div class="ui-panel">
     <div id="status-text">Напиши команду, скажи в микрофон или погладь ТВ</div>
 
-    <!-- Строка текстового ввода -->
+    <!-- Подсказка в поле ввода только про 3 команды -->
     <div class="input-row">
-      <input type="text" id="text-input" placeholder="Напиши: Мегги, Влад, 5 звёзд..." onkeydown="if(event.key==='Enter') handleTextInput()">
+      <input type="text" id="text-input" placeholder="5 звёзд, 1 звезда, Мегги..." onkeydown="if(event.key==='Enter') handleTextInput()">
       <button onclick="handleTextInput()">Ок</button>
     </div>
 
@@ -332,12 +302,11 @@
       <button class="secondary" onclick="resetHatPosition()">🎩 Шляпу на место</button>
     </div>
 
+    <!-- Быстрые кнопки только для 3 команд -->
     <div class="quick-pills">
-      <span class="pill" onclick="triggerCommand('meggy')">«Мегги»</span>
-      <span class="pill" onclick="triggerCommand('vlad')">«Влад»</span>
-      <span class="pill" onclick="triggerCommand('stars5')">«Пять звёзд»</span>
-      <span class="pill" onclick="triggerCommand('star1')">«Одна звезда»</span>
-      <span class="pill" onclick="triggerCommand('normal')">Сброс</span>
+      <span class="pill" onclick="triggerCommand('stars5')">5 звёзд</span>
+      <span class="pill" onclick="triggerCommand('star1')">1 звезда</span>
+      <span class="pill" onclick="triggerCommand('meggy')">Мегги</span>
     </div>
   </div>
 
@@ -361,10 +330,12 @@
       vlad1: 'vlad1.png',
       vlad2: 'vlad2.png',
       vlad3: 'vlad3.png',
-      vlad4: 'vlad4.png'
+      vlad4: 'vlad4.png',
+      insult1: 'insult1.png',
+      insult2: 'insult2.png',
+      insult3: 'insult3.png'
     };
 
-    // Массив активных таймеров, чтобы цепочки анимаций не накладывались друг на друга
     let activeTimers = [];
     const bgColors = ['#1e222b', '#2f3542', '#3d1e2d', '#1b332f', '#2c223d'];
     let bgIndex = 0;
@@ -393,7 +364,6 @@
       activeTimers.push(id);
     }
 
-    // Общий обработчик фраз (работает и для голоса, и для текстового поля)
     function processPhrase(rawText) {
       const text = rawText.toLowerCase().trim();
       if (!text) return;
@@ -402,6 +372,8 @@
         triggerCommand('meggy');
       } else if (text.includes('влад')) {
         triggerCommand('vlad');
+      } else if (text.includes('еблан') || text.includes('иблан') || text.includes('долбаеб') || text.includes('долбоёб') || text.includes('уебан') || text.includes('дебил') || text.includes('идиот')) {
+        triggerCommand('insult');
       } else if (text.includes('пять звёзд') || text.includes('пять звезд') || text.includes('5 звёзд') || text.includes('5 звезд')) {
         triggerCommand('stars5');
       } else if (text.includes('одна звезда') || text.includes('1 звезда') || text.includes('одну звезду')) {
@@ -418,7 +390,7 @@
       if (val.trim()) {
         processPhrase(val);
         textInput.value = '';
-        textInput.blur(); // скрывает клавиатуру на iPhone
+        textInput.blur();
       }
     }
 
@@ -432,20 +404,32 @@
         }, 4500);
       } 
       else if (cmd === 'vlad') {
-        // 1-я картинка сразу
         setRawFace('vlad1', 'Влад?! ...');
-        // Через 2 сек -> 2-я картинка
         addTimer(() => {
           setRawFace('vlad2', 'Подожди-ка...');
         }, 2000);
-        // Ещё через 2 сек (итого 4 сек) -> 3-я картинка
         addTimer(() => {
           setRawFace('vlad3', '...');
         }, 4000);
-        // Ещё через 1.5 сек (итого 5.5 сек) -> 4-я картинка
         addTimer(() => {
           setRawFace('vlad4', '*тяжёлый вздох*');
         }, 5500);
+      }
+      else if (cmd === 'insult') {
+        // 1-е фото сразу
+        setRawFace('insult1', 'Что ты сейчас сказал?!');
+        // Через 2 секунды -> 2-е фото
+        addTimer(() => {
+          setRawFace('insult2', 'Ты серьёзно?!');
+        }, 2000);
+        // Ещё через 1.5 секунды (итого 3.5 сек) -> 3-е фото
+        addTimer(() => {
+          setRawFace('insult3', 'Сам такой!');
+        }, 3500);
+        // Через 3 секунды после 3-го фото -> возврат в обычное
+        addTimer(() => {
+          setRawFace('normal', 'Обычный эфир');
+        }, 6500);
       }
       else if (cmd === 'pet') {
         setRawFace('meggy', 'Хм... приятно~');
@@ -542,8 +526,8 @@
 
     function resetHatPosition() {
       const rect = tvBody.getBoundingClientRect();
-      hat.style.left = (rect.left + 16) + 'px';
-      hat.style.top = (rect.top - 58) + 'px';
+      hat.style.left = (rect.left + 10) + 'px';
+      hat.style.top = (rect.top - 112) + 'px';
       if (hatIsOff) {
         hatIsOff = false;
         triggerCommand('normal');
@@ -582,8 +566,8 @@
       hat.style.top = newTop + 'px';
 
       const tvRect = tvBody.getBoundingClientRect();
-      const homeX = tvRect.left + 16;
-      const homeY = tvRect.top - 58;
+      const homeX = tvRect.left + 10;
+      const homeY = tvRect.top - 112;
       const dist = Math.hypot(newLeft - homeX, newTop - homeY);
 
       if (dist > 75 && !hatIsOff) {
@@ -648,7 +632,7 @@
         isListening = true;
         micBtn.textContent = '🛑 Выключить';
         micBtn.classList.add('listening');
-        statusText.textContent = 'Слушаю... Скажи «Мегги», «Влад» или «5 звёзд»';
+        statusText.textContent = 'Слушаю... Скажи «5 звёзд», «1 звезда» или «Мегги»';
       } else {
         isListening = false;
         recognition.stop();
