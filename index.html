@@ -1,4 +1,226 @@
-  <script>
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Puzzlevision TV</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Puzzlevision">
+  <link rel="apple-touch-icon" href="normal.png">
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; background-color: #1e222b; color: #fff; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; touch-action: none; transition: background-color 0.4s; }
+    .top-bar { position: fixed; top: 14px; left: 16px; right: 16px; display: flex; justify-content: space-between; align-items: center; z-index: 90; pointer-events: none; }
+    .coin-badge { background: rgba(0,0,0,0.55); border: 1px solid #f1c40f; color: #f1c40f; padding: 6px 12px; border-radius: 20px; font-weight: 700; font-size: 14px; pointer-events: auto; }
+    .shop-open-btn { background: #2f3542; border: 1px solid #57606f; color: #fff; padding: 6px 12px; border-radius: 20px; font-size: 13px; font-weight: 600; cursor: pointer; pointer-events: auto; box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+    .tv-wrapper { position: relative; width: 340px; max-width: 92vw; margin-top: 75px; display: flex; flex-direction: column; align-items: center; }
+    .hat { position: fixed; width: 155px; height: 135px; z-index: 100; cursor: grab; touch-action: none; transform: rotate(-10deg); filter: drop-shadow(0 6px 8px rgba(0,0,0,0.45)); }
+    .hat:active { cursor: grabbing; transform: rotate(-6deg) scale(1.04); }
+    .tv-body { position: relative; width: 100%; height: 225px; background: linear-gradient(145deg, #5d626e, #3f434c); border-radius: 18px 18px 14px 14px; padding: 16px 14px 26px 16px; box-shadow: 0 18px 35px rgba(0,0,0,0.6), inset 0 2px 3px rgba(255,255,255,0.2); display: flex; gap: 12px; z-index: 2; }
+    .shake { animation: tvShake 0.3s ease-in-out; }
+    .hard-shake { animation: hardShake 0.14s infinite; }
+    .fear-tremble { animation: fearTremble 0.4s infinite; }
+    @keyframes tvShake { 0%, 100% { transform: translate(0, 0) rotate(0deg); } 25% { transform: translate(-5px, 3px) rotate(-1.5deg); } 50% { transform: translate(5px, -3px) rotate(1.5deg); } 75% { transform: translate(-4px, -1px) rotate(-0.8deg); } }
+    @keyframes hardShake { 0% { transform: translate(-4px, 3px) rotate(-1.5deg); } 50% { transform: translate(4px, -3px) rotate(1.5deg); } 100% { transform: translate(-3px, -2px) rotate(0deg); } }
+    @keyframes fearTremble { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(-1.5px, 0); } 75% { transform: translate(1.5px, 0); } }
+    .tv-screen { position: relative; flex: 1; height: 100%; background: #0a1435; border-radius: 26px / 22px; border: 6px solid #1c1e24; overflow: hidden; box-shadow: inset 0 0 20px rgba(0,0,0,0.9); cursor: pointer; }
+    #face-img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+    #tv-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; z-index: 12; background: #000; }
+    #game-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: none; z-index: 15; }
+    .overlay-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 16; }
+    #dirt-layer { background: radial-gradient(circle at 25% 30%, rgba(110, 85, 55, 0.55) 0%, transparent 28%), radial-gradient(circle at 75% 65%, rgba(90, 70, 45, 0.6) 0%, transparent 32%), radial-gradient(circle at 50% 80%, rgba(100, 80, 50, 0.45) 0%, transparent 25%); opacity: 0; transition: opacity 0.5s; z-index: 17; }
+    #cigarette { position: fixed; width: 64px; height: 26px; z-index: 105; cursor: grab; touch-action: none; display: none; filter: drop-shadow(0 3px 4px rgba(0,0,0,0.6)); }
+    .smoke-puff { position: absolute; right: -4px; top: -10px; width: 10px; height: 10px; background: rgba(220,220,230,0.6); border-radius: 50%; animation: smokeRise 1.6s infinite ease-out; pointer-events: none; }
+    @keyframes smokeRise { 0% { transform: translate(0, 0) scale(0.6); opacity: 0.8; } 100% { transform: translate(8px, -24px) scale(1.8); opacity: 0; } }
+    .scanlines { position: absolute; inset: 0; background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%); background-size: 100% 4px; pointer-events: none; z-index: 20; }
+    .tv-controls { width: 56px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 4px 0; }
+    .dial { width: 44px; height: 44px; border-radius: 50%; background: #2b2e36; border: 3px solid #1f2127; position: relative; box-shadow: 0 3px 5px rgba(0,0,0,0.4); cursor: pointer; }
+    .dial::after { content: ''; position: absolute; top: 50%; left: 4px; right: 4px; height: 6px; background: #484d59; transform: translateY(-50%) rotate(-30deg); border-radius: 2px; }
+    .speaker { width: 44px; height: 54px; background: #2b2e36; border-radius: 6px; padding: 6px; display: flex; flex-direction: column; justify-content: space-between; }
+    .speaker span { display: block; height: 3px; background: #17191e; border-radius: 2px; transform: rotate(-25deg); }
+    .brand-logo { position: absolute; bottom: 4px; left: 50%; transform: translateX(-50%); font-family: "Brush Script MT", "Comic Sans MS", cursive; font-style: italic; font-size: 17px; color: #17191e; letter-spacing: 0.5px; text-shadow: 0 1px 0 rgba(255,255,255,0.15); }
+    .ui-panel { margin-top: 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; width: 90%; max-width: 340px; z-index: 5; }
+    .input-row { display: flex; gap: 8px; width: 100%; }
+    input[type="text"] { flex: 1; padding: 10px 14px; border-radius: 12px; border: 1px solid #485063; background: #2f3542; color: #fff; font-size: 15px; outline: none; user-select: text; -webkit-user-select: text; }
+    input[type="text"]::placeholder { color: #8395a7; }
+    input[type="text"]:focus { border-color: #3742fa; }
+    .btn-row { display: flex; gap: 8px; width: 100%; }
+    button { padding: 10px 12px; border: none; border-radius: 12px; background: #3742fa; color: white; font-size: 14px; font-weight: 600; cursor: pointer; box-shadow: 0 4px 12px rgba(55, 66, 250, 0.35); }
+    .btn-row button { flex: 1; }
+    button:active { transform: scale(0.96); }
+    button.listening { background: #ff4757; box-shadow: 0 4px 12px rgba(255, 71, 87, 0.4); }
+    button.secondary { background: #2f3542; box-shadow: none; border: 1px solid #485063; }
+    #status-text { font-size: 14px; color: #dfe4ea; text-align: center; min-height: 36px; line-height: 1.3; display: flex; align-items: center; justify-content: center; padding: 0 6px; }
+    .quick-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+    .pill { background: rgba(255,255,255,0.08); padding: 6px 12px; border-radius: 20px; font-size: 13px; color: #ced6e0; cursor: pointer; }
+    .pill.active-speed { background: #3742fa; color: #fff; font-weight: 600; }
+    #video-controls-bar { display: none; width: 100%; flex-direction: column; align-items: center; gap: 8px; background: rgba(0, 0, 0, 0.25); padding: 10px; border-radius: 12px; border: 1px solid #3d4454; }
+    .seek-row { display: flex; align-items: center; gap: 8px; width: 100%; font-size: 12px; color: #a4b0be; }
+    #video-seek { flex: 1; accent-color: #3742fa; height: 6px; cursor: pointer; touch-action: pan-x; }
+    .video-btns { display: flex; gap: 6px; width: 100%; justify-content: center; }
+    .video-btns button { padding: 7px 10px; font-size: 13px; flex: 1; }
+    #resume-prompt { display: none; width: 100%; background: #2f3542; border: 1px solid #3742fa; border-radius: 12px; padding: 10px; flex-direction: column; align-items: center; gap: 8px; }
+    #resume-prompt-text { font-size: 13px; color: #fff; text-align: center; }
+    .resume-btns { display: flex; gap: 10px; width: 100%; }
+    .resume-btns button { flex: 1; padding: 8px; font-size: 14px; }
+    #shop-modal { position: fixed; inset: 0; background: rgba(10, 12, 18, 0.88); z-index: 500; display: none; align-items: center; justify-content: center; padding: 20px; }
+    .shop-card { background: #1e222b; border: 1px solid #485063; border-radius: 18px; padding: 18px; width: 100%; max-width: 340px; display: flex; flex-direction: column; gap: 12px; }
+    .shop-header { display: flex; justify-content: space-between; align-items: center; font-size: 17px; font-weight: 700; }
+    .shop-item { display: flex; justify-content: space-between; align-items: center; background: #2f3542; padding: 10px 12px; border-radius: 12px; gap: 10px; }
+    .shop-item-info { display: flex; flex-direction: column; gap: 2px; }
+    .shop-item-title { font-size: 14px; font-weight: 600; color: #fff; }
+    .shop-item-desc { font-size: 12px; color: #a4b0be; }
+    .buy-btn { background: #2ed573; color: #1e222b; padding: 7px 12px; border-radius: 10px; font-weight: 700; font-size: 13px; white-space: nowrap; box-shadow: none; }
+    #crash-overlay { position: fixed; inset: 0; background: rgba(10, 12, 18, 0.92); z-index: 999; display: none; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center; }
+    .crash-box { background: #1e222b; border: 2px solid #ff4757; border-radius: 16px; padding: 22px; max-width: 320px; box-shadow: 0 0 30px rgba(255, 71, 87, 0.4); }
+    .crash-box h2 { margin: 0 0 10px 0; color: #ff4757; font-size: 19px; }
+    .crash-box p { margin: 0 0 18px 0; font-size: 14px; color: #ced6e0; line-height: 1.4; }
+    .crash-box button { background: #ff4757; width: 100%; }
+    #minigame-hud { display: none; width: 100%; flex-direction: column; align-items: center; gap: 6px; }
+    .bar-wrap { width: 100%; height: 12px; background: #2f3542; border-radius: 6px; overflow: hidden; border: 1px solid #57606f; }
+    #danger-bar { width: 0%; height: 100%; background: #ff4757; transition: width 0.1s; }
+  </style>
+</head>
+<body>
+
+  <div class="top-bar">
+    <div class="coin-badge">⭐ <span id="coin-count">25</span></div>
+    <button class="shop-open-btn" onclick="openShop()">🛒 Магазин</button>
+  </div>
+
+  <div id="shop-modal" onclick="if(event.target===this) closeShop()">
+    <div class="shop-card">
+      <div class="shop-header">
+        <span>🛒 Магазин Puzzlevision</span>
+        <span style="cursor:pointer; color:#a4b0be;" onclick="closeShop()">✕</span>
+      </div>
+      <div style="font-size:12px; color:#f1c40f;">Баланс: ⭐ <span id="shop-coin-count">25</span> (монеты дают за поглаживания и общение)</div>
+      <div class="shop-item">
+        <div class="shop-item-info"><span class="shop-item-title">🩹 Изолента / Скотч</span><span class="shop-item-desc">Заклеивает трещины на экране</span></div>
+        <button class="buy-btn" onclick="buyItem('tape', 10)">10 ⭐</button>
+      </div>
+      <div class="shop-item">
+        <div class="shop-item-info"><span class="shop-item-title">🧽 Спрей и тряпочка</span><span class="shop-item-desc">Очищает телевизор от грязи</span></div>
+        <button class="buy-btn" onclick="buyItem('clean', 8)">8 ⭐</button>
+      </div>
+      <div class="shop-item">
+        <div class="shop-item-info"><span class="shop-item-title">🍔 Вкусный бургер</span><span class="shop-item-desc">Снимает обиду и страх после ударов</span></div>
+        <button class="buy-btn" onclick="buyItem('food1', 15)">15 ⭐</button>
+      </div>
+      <div class="shop-item">
+        <div class="shop-item-info"><span class="shop-item-title">🍰 Звёздный тортик</span><span class="shop-item-desc">Помириться + восторг 5 звёзд</span></div>
+        <button class="buy-btn" onclick="buyItem('food2', 20)">20 ⭐</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="crash-overlay">
+    <div class="crash-box">
+      <h2>⚠️ CRITICAL SIGNAL ERROR</h2>
+      <p id="crash-msg">Обнаружено критическое повреждение экрана Puzzlevision. Требуется перезагрузка системы.</p>
+      <button onclick="location.reload()">🔄 Перезагрузить страницу</button>
+    </div>
+  </div>
+
+  <div class="hat" id="hat">
+    <svg viewBox="0 0 160 140" width="100%" height="100%">
+      <line x1="68" y1="75" x2="36" y2="14" stroke="#2c2f36" stroke-width="6" stroke-linecap="round"/>
+      <line x1="26" y1="18" x2="46" y2="10" stroke="#2c2f36" stroke-width="6" stroke-linecap="round"/>
+      <polyline points="92,75 106,46 118,54 134,18" fill="none" stroke="#2c2f36" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="134" cy="18" r="6" fill="#2c2f36"/>
+      <path d="M 38 112 C 38 68, 122 68, 122 112 Z" fill="#1e2026" stroke="#0f1014" stroke-width="3"/>
+      <path d="M 39 101 Q 80 107 121 101 L 122 111 Q 80 117 38 111 Z" fill="#f5f6fa"/>
+      <ellipse cx="80" cy="115" rx="64" ry="15" fill="#252830" stroke="#0f1014" stroke-width="3"/>
+    </svg>
+  </div>
+
+  <div id="cigarette">
+    <div class="smoke-puff"></div>
+    <svg viewBox="0 0 70 24" width="100%" height="100%">
+      <rect x="2" y="8" width="18" height="8" rx="2" fill="#e67e22" stroke="#1e222b" stroke-width="1.5"/>
+      <rect x="20" y="8" width="40" height="8" fill="#f5f6fa" stroke="#1e222b" stroke-width="1.5"/>
+      <rect x="60" y="8" width="6" height="8" rx="1" fill="#ff4757"/>
+    </svg>
+  </div>
+
+  <div class="tv-wrapper" id="tv-wrapper">
+    <div class="tv-body" id="tv-body">
+      <div class="tv-screen" id="tv-screen">
+        <img id="face-img" src="normal.png" alt="Экран Пазлса">
+        <video id="tv-video" playsinline webkit-playsinline></video>
+        <canvas id="game-canvas"></canvas>
+        <svg id="cracks-layer" class="overlay-layer" viewBox="0 0 240 180" style="display:none;">
+          <g id="crack-lines" stroke="rgba(255,255,255,0.85)" stroke-width="2" fill="none">
+            <polyline points="60,0 75,45 55,80 90,120 70,180"/>
+            <polyline points="75,45 120,60 155,40"/>
+            <polyline points="55,80 20,95"/>
+            <polyline points="90,120 140,135 180,170"/>
+          </g>
+          <g id="tape-strip" style="display:none;">
+            <rect x="40" y="65" width="95" height="22" rx="3" fill="rgba(210, 218, 226, 0.85)" stroke="#7f8fa6" stroke-width="1.5" transform="rotate(-18 85 75)"/>
+          </g>
+        </svg>
+        <div id="dirt-layer" class="overlay-layer"></div>
+        <div class="scanlines"></div>
+      </div>
+      <div class="tv-controls">
+        <div class="dial" onclick="changeBg()" title="Сменить цвет фона"></div>
+        <div class="dial" onclick="triggerCommand('normal')" title="Сброс эмоции"></div>
+        <div class="speaker"><span></span><span></span><span></span><span></span><span></span></div>
+      </div>
+      <div class="brand-logo">puzzlevision</div>
+    </div>
+  </div>
+
+  <div class="ui-panel">
+    <div id="status-text">Добро пожаловать в эфир Puzzlevision!</div>
+    <div id="resume-prompt">
+      <div id="resume-prompt-text">Продолжить просмотр?</div>
+      <div class="resume-btns">
+        <button onclick="answerResume(true)">Да</button>
+        <button class="secondary" onclick="answerResume(false)">Нет</button>
+      </div>
+    </div>
+    <div id="video-controls-bar">
+      <div class="seek-row">
+        <span id="time-current">0:00</span>
+        <input type="range" id="video-seek" min="0" max="100" value="0" step="1">
+        <span id="time-total">0:00</span>
+      </div>
+      <div class="video-btns">
+        <button id="play-pause-btn" onclick="toggleVideoPause()">⏸ Пауза</button>
+        <button class="secondary" onclick="stopVideo()">⏹ Выключить</button>
+      </div>
+      <div class="quick-pills" id="speed-pills">
+        <span class="pill" onclick="setVideoSpeed(0.5)">0.5x</span>
+        <span class="pill active-speed" onclick="setVideoSpeed(1)">1x</span>
+        <span class="pill" onclick="setVideoSpeed(1.5)">1.5x</span>
+        <span class="pill" onclick="setVideoSpeed(2)">2x</span>
+      </div>
+    </div>
+    <div id="minigame-hud">
+      <div style="font-size: 13px; color: #ff6b81; font-weight: 600;" id="game-timer-text">Отбивайся! Тапай по красным сферам (15с)</div>
+      <div class="bar-wrap"><div id="danger-bar"></div></div>
+    </div>
+    <div id="normal-controls" style="width: 100%; display: flex; flex-direction: column; gap: 8px; align-items: center;">
+      <div class="input-row">
+        <input type="text" id="text-input" placeholder="5 звёзд, 1 звезда, Мегги..." onkeydown="if(event.key==='Enter') handleTextInput()">
+        <button onclick="handleTextInput()">Ок</button>
+      </div>
+      <div class="btn-row">
+        <button id="mic-btn" onclick="toggleMic()">🎤 Микрофон</button>
+        <button class="secondary" onclick="resetHatPosition()">🎩 Шляпу на место</button>
+      </div>
+      <div class="quick-pills">
+        <span class="pill" onclick="triggerCommand('stars5')">5 звёзд</span>
+        <span class="pill" onclick="triggerCommand('star1')">1 звезда</span>
+        <span class="pill" onclick="triggerCommand('meggy')">Мегги</span>
+      </div>
+    </div>
+  </div>
+
+<script>
     const faceImg = document.getElementById('face-img');
     const tvVideo = document.getElementById('tv-video');
     const gameCanvas = document.getElementById('game-canvas');
@@ -463,5 +685,8 @@ else { isListening = false; recognition.stop(); micBtn.textContent = '🎤 Ми�
 }  
 
 
-```
+  </script>
+</body>
+</html>
+
 
