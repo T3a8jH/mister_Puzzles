@@ -1,496 +1,3 @@
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Puzzlevision TV</title>
-
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Puzzlevision">
-  <link rel="apple-touch-icon" href="normal.png">
-
-  <style>
-    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      background-color: #1e222b;
-      color: #fff;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-      touch-action: none;
-      transition: background-color 0.4s;
-    }
-
-    .tv-wrapper {
-      position: relative;
-      width: 340px;
-      max-width: 92vw;
-      margin-top: 85px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-    }
-
-    .hat {
-      position: fixed;
-      width: 155px;
-      height: 135px;
-      z-index: 100;
-      cursor: grab;
-      touch-action: none;
-      transform: rotate(-10deg);
-      filter: drop-shadow(0 6px 8px rgba(0,0,0,0.45));
-    }
-    .hat:active {
-      cursor: grabbing;
-      transform: rotate(-6deg) scale(1.04);
-    }
-
-    .tv-body {
-      position: relative;
-      width: 100%;
-      height: 225px;
-      background: linear-gradient(145deg, #5d626e, #3f434c);
-      border-radius: 18px 18px 14px 14px;
-      padding: 16px 14px 26px 16px;
-      box-shadow: 0 18px 35px rgba(0,0,0,0.6), inset 0 2px 3px rgba(255,255,255,0.2);
-      display: flex;
-      gap: 12px;
-      z-index: 2;
-    }
-
-    .shake {
-      animation: tvShake 0.3s ease-in-out;
-    }
-    .hard-shake {
-      animation: hardShake 0.14s infinite;
-    }
-    .fear-tremble {
-      animation: fearTremble 0.4s infinite;
-    }
-    @keyframes tvShake {
-      0%, 100% { transform: translate(0, 0) rotate(0deg); }
-      25% { transform: translate(-5px, 3px) rotate(-1.5deg); }
-      50% { transform: translate(5px, -3px) rotate(1.5deg); }
-      75% { transform: translate(-4px, -1px) rotate(-0.8deg); }
-    }
-    @keyframes hardShake {
-      0% { transform: translate(-4px, 3px) rotate(-1.5deg); }
-      50% { transform: translate(4px, -3px) rotate(1.5deg); }
-      100% { transform: translate(-3px, -2px) rotate(0deg); }
-    }
-    @keyframes fearTremble {
-      0%, 100% { transform: translate(0, 0); }
-      25% { transform: translate(-1.5px, 0); }
-      75% { transform: translate(1.5px, 0); }
-    }
-
-    .tv-screen {
-      position: relative;
-      flex: 1;
-      height: 100%;
-      background: #0a1435;
-      border-radius: 26px / 22px;
-      border: 6px solid #1c1e24;
-      overflow: hidden;
-      box-shadow: inset 0 0 20px rgba(0,0,0,0.9);
-      cursor: pointer;
-    }
-
-    #face-img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-      pointer-events: none;
-    }
-
-    /* Видеоплеер внутри экрана ТВ */
-    #tv-video {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: none;
-      z-index: 12;
-      background: #000;
-    }
-
-    #game-canvas {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      display: none;
-      z-index: 15;
-    }
-
-    .scanlines {
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%);
-      background-size: 100% 4px;
-      pointer-events: none;
-      z-index: 20;
-    }
-
-    .tv-controls {
-      width: 56px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: space-between;
-      padding: 4px 0;
-    }
-    .dial {
-      width: 44px;
-      height: 44px;
-      border-radius: 50%;
-      background: #2b2e36;
-      border: 3px solid #1f2127;
-      position: relative;
-      box-shadow: 0 3px 5px rgba(0,0,0,0.4);
-      cursor: pointer;
-    }
-    .dial::after {
-      content: '';
-      position: absolute;
-      top: 50%;
-      left: 4px;
-      right: 4px;
-      height: 6px;
-      background: #484d59;
-      transform: translateY(-50%) rotate(-30deg);
-      border-radius: 2px;
-    }
-    .speaker {
-      width: 44px;
-      height: 54px;
-      background: #2b2e36;
-      border-radius: 6px;
-      padding: 6px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-    }
-    .speaker span {
-      display: block;
-      height: 3px;
-      background: #17191e;
-      border-radius: 2px;
-      transform: rotate(-25deg);
-    }
-
-    .brand-logo {
-      position: absolute;
-      bottom: 4px;
-      left: 50%;
-      transform: translateX(-50%);
-      font-family: "Brush Script MT", "Comic Sans MS", cursive;
-      font-style: italic;
-      font-size: 17px;
-      color: #17191e;
-      letter-spacing: 0.5px;
-      text-shadow: 0 1px 0 rgba(255,255,255,0.15);
-    }
-
-    .ui-panel {
-      margin-top: 14px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 9px;
-      width: 90%;
-      max-width: 340px;
-      z-index: 5;
-    }
-
-    .input-row {
-      display: flex;
-      gap: 8px;
-      width: 100%;
-    }
-    input[type="text"] {
-      flex: 1;
-      padding: 11px 14px;
-      border-radius: 12px;
-      border: 1px solid #485063;
-      background: #2f3542;
-      color: #fff;
-      font-size: 15px;
-      outline: none;
-      user-select: text;
-      -webkit-user-select: text;
-    }
-    input[type="text"]::placeholder {
-      color: #8395a7;
-    }
-    input[type="text"]:focus {
-      border-color: #3742fa;
-    }
-
-    .btn-row {
-      display: flex;
-      gap: 10px;
-      width: 100%;
-    }
-    button {
-      padding: 11px 14px;
-      border: none;
-      border-radius: 12px;
-      background: #3742fa;
-      color: white;
-      font-size: 15px;
-      font-weight: 600;
-      cursor: pointer;
-      box-shadow: 0 4px 12px rgba(55, 66, 250, 0.35);
-    }
-    .btn-row button { flex: 1; }
-    button:active { transform: scale(0.96); }
-    button.listening { background: #ff4757; box-shadow: 0 4px 12px rgba(255, 71, 87, 0.4); }
-    button.secondary { background: #2f3542; box-shadow: none; border: 1px solid #485063; }
-
-    #status-text {
-      font-size: 14px;
-      color: #dfe4ea;
-      text-align: center;
-      min-height: 36px;
-      line-height: 1.3;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 0 6px;
-    }
-
-    .quick-pills {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 8px;
-    }
-    .pill {
-      background: rgba(255,255,255,0.08);
-      padding: 6px 12px;
-      border-radius: 20px;
-      font-size: 13px;
-      color: #ced6e0;
-      cursor: pointer;
-    }
-    .pill.active-speed {
-      background: #3742fa;
-      color: #fff;
-      font-weight: 600;
-    }
-
-    #video-controls-bar {
-      display: none;
-      width: 100%;
-      flex-direction: column;
-      align-items: center;
-      gap: 6px;
-      background: rgba(0, 0, 0, 0.25);
-      padding: 8px;
-      border-radius: 12px;
-      border: 1px solid #3d4454;
-    }
-    .video-btns {
-      display: flex;
-      gap: 6px;
-      width: 100%;
-      justify-content: center;
-    }
-    .video-btns button {
-      padding: 7px 10px;
-      font-size: 13px;
-      flex: 1;
-    }
-
-    #resume-prompt {
-      display: none;
-      width: 100%;
-      background: #2f3542;
-      border: 1px solid #3742fa;
-      border-radius: 12px;
-      padding: 10px;
-      flex-direction: column;
-      align-items: center;
-      gap: 8px;
-    }
-    #resume-prompt-text {
-      font-size: 13px;
-      color: #fff;
-      text-align: center;
-    }
-    .resume-btns {
-      display: flex;
-      gap: 10px;
-      width: 100%;
-    }
-    .resume-btns button {
-      flex: 1;
-      padding: 8px;
-      font-size: 14px;
-    }
-
-    #crash-overlay {
-      position: fixed;
-      inset: 0;
-      background: rgba(10, 12, 18, 0.92);
-      z-index: 999;
-      display: none;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
-      text-align: center;
-    }
-    .crash-box {
-      background: #1e222b;
-      border: 2px solid #ff4757;
-      border-radius: 16px;
-      padding: 22px;
-      max-width: 320px;
-      box-shadow: 0 0 30px rgba(255, 71, 87, 0.4);
-    }
-    .crash-box h2 {
-      margin: 0 0 10px 0;
-      color: #ff4757;
-      font-size: 19px;
-    }
-    .crash-box p {
-      margin: 0 0 18px 0;
-      font-size: 14px;
-      color: #ced6e0;
-      line-height: 1.4;
-    }
-    .crash-box button {
-      background: #ff4757;
-      width: 100%;
-    }
-
-    #minigame-hud {
-      display: none;
-      width: 100%;
-      flex-direction: column;
-      align-items: center;
-      gap: 6px;
-    }
-    .bar-wrap {
-      width: 100%;
-      height: 12px;
-      background: #2f3542;
-      border-radius: 6px;
-      overflow: hidden;
-      border: 1px solid #57606f;
-    }
-    #danger-bar {
-      width: 0%;
-      height: 100%;
-      background: #ff4757;
-      transition: width 0.1s;
-    }
-  </style>
-</head>
-<body>
-
-  <div id="crash-overlay">
-    <div class="crash-box">
-      <h2>⚠️ CRITICAL SIGNAL ERROR</h2>
-      <p id="crash-msg">Обнаружено критическое повреждение экрана Puzzlevision. Требуется перезагрузка системы.</p>
-      <button onclick="location.reload()">🔄 Перезагрузить страницу</button>
-    </div>
-  </div>
-
-  <div class="hat" id="hat">
-    <svg viewBox="0 0 160 140" width="100%" height="100%">
-      <line x1="68" y1="75" x2="36" y2="14" stroke="#2c2f36" stroke-width="6" stroke-linecap="round"/>
-      <line x1="26" y1="18" x2="46" y2="10" stroke="#2c2f36" stroke-width="6" stroke-linecap="round"/>
-      <polyline points="92,75 106,46 118,54 134,18" fill="none" stroke="#2c2f36" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-      <circle cx="134" cy="18" r="6" fill="#2c2f36"/>
-      <path d="M 38 112 C 38 68, 122 68, 122 112 Z" fill="#1e2026" stroke="#0f1014" stroke-width="3"/>
-      <path d="M 39 101 Q 80 107 121 101 L 122 111 Q 80 117 38 111 Z" fill="#f5f6fa"/>
-      <ellipse cx="80" cy="115" rx="64" ry="15" fill="#252830" stroke="#0f1014" stroke-width="3"/>
-    </svg>
-  </div>
-
-  <div class="tv-wrapper" id="tv-wrapper">
-    <div class="tv-body" id="tv-body">
-      <div class="tv-screen" id="tv-screen">
-        <img id="face-img" src="normal.png" alt="Экран Пазлса">
-        <video id="tv-video" src="cav.mp4" playsinline webkit-playsinline></video>
-        <canvas id="game-canvas"></canvas>
-        <div class="scanlines"></div>
-      </div>
-
-      <div class="tv-controls">
-        <div class="dial" onclick="changeBg()" title="Сменить цвет фона"></div>
-        <div class="dial" onclick="triggerCommand('normal')" title="Сброс эмоции"></div>
-        <div class="speaker">
-          <span></span><span></span><span></span><span></span><span></span>
-        </div>
-      </div>
-
-      <div class="brand-logo">puzzlevision</div>
-    </div>
-  </div>
-
-  <div class="ui-panel">
-    <div id="status-text">Добро пожаловать в эфир Puzzlevision!</div>
-
-    <div id="resume-prompt">
-      <div id="resume-prompt-text">Продолжить смотреть «Злодеи: Общий сбор»?</div>
-      <div class="resume-btns">
-        <button onclick="answerResume(true)">Да</button>
-        <button class="secondary" onclick="answerResume(false)">Нет</button>
-      </div>
-    </div>
-
-    <div id="video-controls-bar">
-      <div class="video-btns">
-        <button id="play-pause-btn" onclick="toggleVideoPause()">⏸ Пауза</button>
-        <button class="secondary" onclick="stopVideo()">⏹ Выключить</button>
-      </div>
-      <div class="quick-pills" id="speed-pills">
-        <span class="pill" onclick="setVideoSpeed(0.5)">0.5x</span>
-        <span class="pill active-speed" onclick="setVideoSpeed(1)">1x</span>
-        <span class="pill" onclick="setVideoSpeed(1.5)">1.5x</span>
-        <span class="pill" onclick="setVideoSpeed(2)">2x</span>
-      </div>
-    </div>
-
-    <div id="minigame-hud">
-      <div style="font-size: 13px; color: #ff6b81; font-weight: 600;" id="game-timer-text">Отбивайся! Тапай по красным сферам (15с)</div>
-      <div class="bar-wrap"><div id="danger-bar"></div></div>
-    </div>
-
-    <div id="normal-controls" style="width: 100%; display: flex; flex-direction: column; gap: 9px; align-items: center;">
-      <div class="input-row">
-        <input type="text" id="text-input" placeholder="5 звёзд, 1 звезда, Мегги..." onkeydown="if(event.key==='Enter') handleTextInput()">
-        <button onclick="handleTextInput()">Ок</button>
-      </div>
-
-      <div class="btn-row">
-        <button id="mic-btn" onclick="toggleMic()">🎤 Микрофон</button>
-        <button class="secondary" onclick="resetHatPosition()">🎩 Шляпу на место</button>
-      </div>
-
-      <div class="quick-pills">
-        <span class="pill" onclick="triggerCommand('stars5')">5 звёзд</span>
-        <span class="pill" onclick="triggerCommand('star1')">1 звезда</span>
-        <span class="pill" onclick="triggerCommand('meggy')">Мегги</span>
-      </div>
-    </div>
-  </div>
-
   <script>
     const faceImg = document.getElementById('face-img');
     const tvVideo = document.getElementById('tv-video');
@@ -500,6 +7,7 @@
     const tvScreen = document.getElementById('tv-screen');
     const statusText = document.getElementById('status-text');
     const hat = document.getElementById('hat');
+    const cigaretteEl = document.getElementById('cigarette');
     const micBtn = document.getElementById('mic-btn');
     const textInput = document.getElementById('text-input');
     const crashOverlay = document.getElementById('crash-overlay');
@@ -508,550 +16,272 @@
     const normalControls = document.getElementById('normal-controls');
     const dangerBar = document.getElementById('danger-bar');
     const gameTimerText = document.getElementById('game-timer-text');
-
     const videoControlsBar = document.getElementById('video-controls-bar');
     const playPauseBtn = document.getElementById('play-pause-btn');
     const speedPills = document.getElementById('speed-pills');
     const resumePrompt = document.getElementById('resume-prompt');
     const resumePromptText = document.getElementById('resume-prompt-text');
+    const videoSeek = document.getElementById('video-seek');
+    const timeCurrentEl = document.getElementById('time-current');
+    const timeTotalEl = document.getElementById('time-total');
+    const cracksLayer = document.getElementById('cracks-layer');
+    const tapeStrip = document.getElementById('tape-strip');
+    const dirtLayer = document.getElementById('dirt-layer');
+    const coinCountEl = document.getElementById('coin-count');
+    const shopCoinCountEl = document.getElementById('shop-coin-count');
+    const shopModal = document.getElementById('shop-modal');
 
     const faces = {
-      normal: 'normal.png',
-      meggy: 'meggy.png',
-      stars5: 'stars5.png',
-      stars5_after: 'stars5_after.png',
-      star1: 'star1.png',
-      bonk1: 'bonk1.png',
-      bonk5: 'bonk5.png',
-      glitch1: 'glitch1.png',
-      glitch2: 'glitch2.png',
-      glitch3: 'glitch3.png',
-      vlad1: 'vlad1.png',
-      vlad2: 'vlad2.png',
-      vlad3: 'vlad3.png',
-      vlad4: 'vlad4.png',
-      vlad5: 'vlad5.png',
-      zabava1: 'zabava1.png',
-      zabava2: 'zabava2.png',
-      zabava3: 'zabava3.png',
-      insult1: 'insult1.png',
-      insult2: 'insult2.png',
-      insult3: 'insult3.png'
+      normal: 'normal.png', meggy: 'meggy.png', stars5: 'stars5.png', stars5_after: 'stars5_after.png', star1: 'star1.png',
+      bonk1: 'bonk1.png', bonk5: 'bonk5.png', glitch1: 'glitch1.png', glitch2: 'glitch2.png', glitch3: 'glitch3.png',
+      vlad1: 'vlad1.png', vlad2: 'vlad2.png', vlad3: 'vlad3.png', vlad4: 'vlad4.png', vlad5: 'vlad5.png',
+      zabava1: 'zabava1.png', zabava2: 'zabava2.png', zabava3: 'zabava3.png',
+      insult1: 'insult1.png', insult2: 'insult2.png', insult3: 'insult3.png',
+      sonya1: 'sonya1.png', sonya2: 'sonya2.png', sonya3: 'sonya3.png', sonya4: 'sonya4.png', sonya5: 'sonya5.png', sonya6: 'sonya6.png'
+    };
+
+    const videoCatalog = {
+      cav: { file: 'cav.mp4', title: 'Злодеи: Общий сбор' },
+      puzzle_park: { file: 'puzzle_park.mp4', title: 'Паззл Парк' },
+      creative_control: { file: 'creative_control.mp4', title: 'Creative Control' },
+      words_collide: { file: 'words_collide.mp4', title: 'Words Collide' }
     };
 
     let activeTimers = [];
     const bgColors = ['#1e222b', '#2f3542', '#3d1e2d', '#1b332f', '#2c223d'];
-    let bgIndex = 0;
-    let isSceneLocked = false;
-    let isVideoMode = false;
+    let bgIndex = 0, isSceneLocked = false, isVideoMode = false, isSeeking = false, currentVideoKey = 'cav';
 
-    let memory = JSON.parse(localStorage.getItem('puzzles_memory') || '{"userName": "", "facts": [], "traumaStage": 0, "remembersGrudge": false, "isScared": false}');
+    let memory = JSON.parse(localStorage.getItem('puzzles_memory') || '{"userName": "", "facts": [], "traumaStage": 0, "remembersGrudge": false, "isScared": false, "coins": 25, "isCracked": false, "isDirty": false}');
+    if (memory.coins === undefined) memory.coins = 25;
 
-    function saveMemory() {
-      localStorage.setItem('puzzles_memory', JSON.stringify(memory));
+    function saveMemory() { localStorage.setItem('puzzles_memory', JSON.stringify(memory)); updateCoinsUI(); }
+    function addCoins(amount) { memory.coins = (memory.coins || 0) + amount; saveMemory(); }
+    function updateCoinsUI() { coinCountEl.textContent = memory.coins; shopCoinCountEl.textContent = memory.coins; }
+    function updateScreenEffects() { cracksLayer.style.display = memory.isCracked ? 'block' : 'none'; tapeStrip.style.display = 'none'; dirtLayer.style.opacity = memory.isDirty ? '1' : '0'; }
+    function hasHitMemory() { return memory.traumaStage > 0 || memory.remembersGrudge || memory.isScared || isBonk5Active; }
+
+    function openShop() { if (isSceneLocked || isMinigameActive) return; updateCoinsUI(); shopModal.style.display = 'flex'; }
+    function closeShop() { shopModal.style.display = 'none'; }
+
+    function buyItem(item, cost) {
+      if (memory.coins < cost) { statusText.textContent = 'Не хватает монет! Нужно ' + cost + ' ⭐ (погладь экран).'; closeShop(); return; }
+      if (item === 'tape') {
+        if (!memory.isCracked) { statusText.textContent = 'Экран целый, скотч не нужен!'; closeShop(); return; }
+        memory.coins -= cost; tapeStrip.style.display = 'block'; statusText.textContent = 'Заклеиваем трещину...'; closeShop();
+        addTimer(() => { memory.isCracked = false; saveMemory(); updateScreenEffects(); setRawFace('meggy', 'Как новенький! Спасибо~'); addTimer(() => setRawFace(getDefaultFace(), getDefaultStatus()), 3000); }, 1200);
+      } else if (item === 'clean') {
+        if (!memory.isDirty) { statusText.textContent = 'Телевизор и так чистый!'; closeShop(); return; }
+        memory.coins -= cost; memory.isDirty = false; saveMemory(); updateScreenEffects(); closeShop();
+        setRawFace('meggy', 'Блестит! Наконец-то чисто~'); addTimer(() => setRawFace(getDefaultFace(), getDefaultStatus()), 3500);
+      } else if (item === 'food1') {
+        memory.coins -= cost; memory.traumaStage = 0; memory.remembersGrudge = false; memory.isScared = false; isBonk5Active = false; postBonk5Hits = 0; stage1Hits = 0; grudgeBreakHits = 0; saveMemory(); updateFearVisual(); closeShop();
+        setRawFace('meggy', 'Ням-ням! Вкусный бургер... Ладно, я всё простил!'); addTimer(() => setRawFace('normal', 'Обычный эфир'), 4000);
+      } else if (item === 'food2') {
+        memory.coins -= cost; memory.traumaStage = 0; memory.remembersGrudge = false; memory.isScared = false; isBonk5Active = false; postBonk5Hits = 0; stage1Hits = 0; grudgeBreakHits = 0; saveMemory(); updateFearVisual(); closeShop();
+        setRawFace('stars5', 'ЗВЁЗДНЫЙ ТОРТ! ⭐⭐⭐⭐⭐ Обиды стёрты!'); addTimer(() => setRawFace('normal', 'Обычный эфир'), 4500);
+      }
     }
 
-    // --- ФУНКЦИИ ВИДЕОПЛЕЕРА (СЕРИЯ CAV) ---
-    function formatTime(sec) {
-      const m = Math.floor(sec / 60);
-      const s = Math.floor(sec % 60);
-      return `${m}:${s < 10 ? '0' : ''}${s}`;
-    }
+    let isSmoking = false, smokeTimer = null, isDraggingCig = false, cigOffsetX = 0, cigOffsetY = 0;
+    function resetCigarettePosition() { const rect = tvScreen.getBoundingClientRect(); cigaretteEl.style.left = (rect.left + rect.width * 0.55) + 'px'; cigaretteEl.style.top = (rect.top + rect.height * 0.65) + 'px'; }
+    function showCigarette(durationMs = 15000, msg) { if (isVideoMode || isMinigameActive || isSceneLocked) return; isSmoking = true; resetCigarettePosition(); cigaretteEl.style.display = 'block'; if (msg) statusText.textContent = msg; if (smokeTimer) clearTimeout(smokeTimer); smokeTimer = setTimeout(() => hideCigarette(), durationMs); }
+    function hideCigarette() { isSmoking = false; cigaretteEl.style.display = 'none'; if (smokeTimer) clearTimeout(smokeTimer); }
 
+    setInterval(() => { if (!isSmoking && !isVideoMode && !isMinigameActive && !isSceneLocked && Math.random() < 0.5) showCigarette(14000); }, 35000);
+    setInterval(() => { if (!memory.isDirty && !isVideoMode && !isMinigameActive && !isSceneLocked && Math.random() < 0.45) { memory.isDirty = true; saveMemory(); updateScreenEffects(); } }, 40000);
+
+    function startCigDrag(e) { if (isSceneLocked) return; isDraggingCig = true; const p = e.touches ? e.touches[0] : e; const r = cigaretteEl.getBoundingClientRect(); cigOffsetX = p.clientX - r.left; cigOffsetY = p.clientY - r.top; }
+    function onCigDrag(e) {
+      if (!isDraggingCig) return; e.preventDefault(); const p = e.touches ? e.touches[0] : e;
+      const newLeft = Math.max(0, Math.min(p.clientX - cigOffsetX, window.innerWidth - cigaretteEl.offsetWidth));
+      const newTop = Math.max(0, Math.min(p.clientY - cigOffsetY, window.innerHeight - cigaretteEl.offsetHeight));
+      cigaretteEl.style.left = newLeft + 'px'; cigaretteEl.style.top = newTop + 'px';
+      const rect = tvScreen.getBoundingClientRect();
+      if (Math.hypot(newLeft - (rect.left + rect.width * 0.55), newTop - (rect.top + rect.height * 0.65)) > 65) {
+        isDraggingCig = false; hideCigarette(); clearAllTimers(); setRawFace('star1', 'Эй! Зачем ты вытащил её?! Это было для образа!');
+        addTimer(() => setRawFace(getDefaultFace(), getDefaultStatus()), 4000);
+      }
+    }
+    function endCigDrag() { isDraggingCig = false; }
+    cigaretteEl.addEventListener('mousedown', startCigDrag); window.addEventListener('mousemove', onCigDrag); window.addEventListener('mouseup', endCigDrag);
+    cigaretteEl.addEventListener('touchstart', startCigDrag, { passive: false }); window.addEventListener('touchmove', onCigDrag, { passive: false }); window.addEventListener('touchend', endCigDrag);
+
+    function formatTime(sec) { if (!sec || isNaN(sec)) return '0:00'; const m = Math.floor(sec / 60), s = Math.floor(sec % 60); return m + ':' + (s < 10 ? '0' : '') + s; }
+    tvVideo.addEventListener('loadedmetadata', () => { videoSeek.max = Math.floor(tvVideo.duration || 100); timeTotalEl.textContent = formatTime(tvVideo.duration); });
     tvVideo.addEventListener('timeupdate', () => {
-      if (isVideoMode && tvVideo.currentTime > 1) {
-        localStorage.setItem('cav_saved_time', tvVideo.currentTime.toString());
-        localStorage.setItem('cav_was_watching', 'true');
-      }
-    });
-
-    tvVideo.addEventListener('ended', () => {
-      localStorage.removeItem('cav_saved_time');
-      localStorage.removeItem('cav_was_watching');
-      stopVideo('Серия «Злодеи: Общий сбор» окончена! Надеюсь, вам понравилось шоу!');
-    });
-
-    tvVideo.addEventListener('error', () => {
-      stopVideo('Ошибка: загрузите файл cav.mp4 в репозиторий GitHub!');
-    });
-
-    function startVideo(startTime = 0) {
-      if (isMinigameActive || isSceneLocked) return;
-      clearAllTimers();
-      resumePrompt.style.display = 'none';
-
-      isVideoMode = true;
-      faceImg.style.display = 'none';
-      tvVideo.style.display = 'block';
-      videoControlsBar.style.display = 'flex';
-      tvBody.classList.remove('fear-tremble');
-
-      tvVideo.currentTime = startTime;
-      tvVideo.play().then(() => {
-        playPauseBtn.textContent = '⏸ Пауза';
-        statusText.textContent = 'В эфире: Calling All Villains ★';
-      }).catch(() => {
-        playPauseBtn.textContent = '▶️ Играть';
-        statusText.textContent = 'Нажмите «Играть», чтобы включить звук серии';
-      });
-    }
-
-    function pauseVideo() {
-      if (!isVideoMode) return;
-      tvVideo.pause();
-      playPauseBtn.textContent = '▶️ Продолжить';
-      statusText.textContent = `Серия на паузе (${formatTime(tvVideo.currentTime)})`;
-    }
-
-    function resumeVideo() {
-      if (!isVideoMode) return;
-      tvVideo.play();
-      playPauseBtn.textContent = '⏸ Пауза';
-      statusText.textContent = 'В эфире: Calling All Villains ★';
-    }
-
-    function toggleVideoPause() {
-      if (!isVideoMode) return;
-      if (tvVideo.paused) {
-        resumeVideo();
-      } else {
-        pauseVideo();
-      }
-    }
-
-    function setVideoSpeed(rate) {
-      tvVideo.playbackRate = rate;
-      const pills = speedPills.querySelectorAll('.pill');
-      pills.forEach(p => {
-        p.classList.remove('active-speed');
-        if (parseFloat(p.textContent) === rate) {
-          p.classList.add('active-speed');
-        }
-      });
       if (isVideoMode) {
-        statusText.textContent = `Скорость воспроизведения: ${rate}x`;
+        if (tvVideo.duration && !isNaN(tvVideo.duration)) { videoSeek.max = Math.floor(tvVideo.duration); timeTotalEl.textContent = formatTime(tvVideo.duration); }
+        if (!isSeeking) { videoSeek.value = Math.floor(tvVideo.currentTime); timeCurrentEl.textContent = formatTime(tvVideo.currentTime); }
+        if (tvVideo.currentTime > 1) { localStorage.setItem('video_saved_time', tvVideo.currentTime.toString()); localStorage.setItem('video_saved_key', currentVideoKey); localStorage.setItem('video_was_watching', 'true'); }
       }
-    }
+    });
+    videoSeek.addEventListener('input', () => { isSeeking = true; timeCurrentEl.textContent = formatTime(videoSeek.value); });
+    videoSeek.addEventListener('change', () => { tvVideo.currentTime = parseFloat(videoSeek.value); isSeeking = false; });
+    tvVideo.addEventListener('ended', () => { addCoins(10); localStorage.removeItem('video_saved_time'); localStorage.removeItem('video_was_watching'); stopVideo('Просмотр окончен! +10 ⭐'); });
+    tvVideo.addEventListener('error', () => stopVideo('Ошибка: загрузите файл ' + videoCatalog[currentVideoKey].file + ' в репозиторий!'));
 
-    function stopVideo(customMsg) {
-      isVideoMode = false;
-      tvVideo.pause();
-      tvVideo.style.display = 'none';
-      faceImg.style.display = 'block';
-      videoControlsBar.style.display = 'none';
-      localStorage.removeItem('cav_was_watching');
-      localStorage.removeItem('cav_saved_time');
-      updateFearVisual();
-      setRawFace(getDefaultFace(), customMsg || 'Трансляция серии выключена.');
-    }
-
-    function answerResume(yes) {
-      resumePrompt.style.display = 'none';
-      const savedTime = parseFloat(localStorage.getItem('cav_saved_time') || '0');
-      if (yes && savedTime > 0) {
-        startVideo(savedTime);
-      } else {
-        localStorage.removeItem('cav_was_watching');
-        localStorage.removeItem('cav_saved_time');
-        setRawFace(getDefaultFace(), getDefaultStatus());
+    function startVideo(videoKey = 'cav', startTime = 0) {
+      if (isMinigameActive || isSceneLocked) return;
+      if (hasHitMemory()) {
+        clearAllTimers();
+        setRawFace(memory.isScared ? 'zabava1' : 'star1', memory.isScared ? 'Н-нет, прости... Я боюсь включать эфир после ударов! Погладь меня...' : 'Ну уж нет! После того, как ты меня бил, я ничего не включу! Погладь экран или купи еду.');
+        return;
       }
+      clearAllTimers(); hideCigarette(); resumePrompt.style.display = 'none';
+      currentVideoKey = videoKey; const item = videoCatalog[videoKey]; tvVideo.src = item.file;
+      isVideoMode = true; faceImg.style.display = 'none'; tvVideo.style.display = 'block'; videoControlsBar.style.display = 'flex'; tvBody.classList.remove('fear-tremble');
+      tvVideo.currentTime = startTime;
+      tvVideo.play().then(() => { playPauseBtn.textContent = '⏸ Пауза'; statusText.textContent = 'В эфире: ' + item.title + ' ★'; }).catch(() => { playPauseBtn.textContent = '▶️ Играть'; statusText.textContent = 'Нажмите «Играть», чтобы включить «' + item.title + '»'; });
     }
+    function pauseVideo() { if (!isVideoMode) return; tvVideo.pause(); playPauseBtn.textContent = '▶️ Продолжить'; statusText.textContent = 'На паузе (' + formatTime(tvVideo.currentTime) + ')'; }
+    function resumeVideo() { if (!isVideoMode) return; tvVideo.play(); playPauseBtn.textContent = '⏸ Пауза'; statusText.textContent = 'В эфире: ' + videoCatalog[currentVideoKey].title + ' ★'; }
+    function toggleVideoPause() { if (!isVideoMode) return; tvVideo.paused ? resumeVideo() : pauseVideo(); }
+    function setVideoSpeed(rate) { tvVideo.playbackRate = rate; speedPills.querySelectorAll('.pill').forEach(p => { p.classList.remove('active-speed'); if (parseFloat(p.textContent) === rate) p.classList.add('active-speed'); }); if (isVideoMode) statusText.textContent = 'Скорость: ' + rate + 'x'; }
+    function stopVideo(customMsg) { isVideoMode = false; tvVideo.pause(); tvVideo.style.display = 'none'; faceImg.style.display = 'block'; videoControlsBar.style.display = 'none'; localStorage.removeItem('video_was_watching'); localStorage.removeItem('video_saved_time'); updateFearVisual(); setRawFace(getDefaultFace(), customMsg || 'Трансляция выключена.'); }
+    function answerResume(yes) { resumePrompt.style.display = 'none'; const t = parseFloat(localStorage.getItem('video_saved_time') || '0'), k = localStorage.getItem('video_saved_key') || 'cav'; if (yes && t > 0 && videoCatalog[k]) startVideo(k, t); else { localStorage.removeItem('video_was_watching'); localStorage.removeItem('video_saved_time'); setRawFace(getDefaultFace(), getDefaultStatus()); } }
 
-    // --- СЮЖЕТНЫЕ СОСТОЯНИЯ И ПАМЯТЬ ---
-    const grudgePhrases = [
-      'А я помню, что было до перезагрузки...',
-      'Думаешь, перезагрузка стёрла мне память? Я всё помню...',
-      'Мой экран всё ещё помнит твои удары...',
-      'Ты проиграл тогда, но я не забыл то, что было до этого...'
-    ];
-
-    const scaredPhrases = [
-      'Т-только не бей снова, пожалуйста...',
-      'Я-я буду вести себя хорошо! Честно!',
-      'Не подноси палец к стеклу... Оно ещё хрупкое!',
-      'М-мой экран только что починили, не ломай его снова...'
-    ];
-
-    function updateFearVisual() {
-      if (memory.isScared && !isSceneLocked && !isMinigameActive && !isVideoMode) {
-        tvBody.classList.add('fear-tremble');
-      } else {
-        tvBody.classList.remove('fear-tremble');
-      }
-    }
-
-    function getDefaultFace() {
-      if (memory.traumaStage === 1) return 'glitch2';
-      if (memory.isScared) return 'zabava3';
-      return 'normal';
-    }
-
+    const grudgePhrases = ['А я помню, что было до перезагрузки...', 'Думаешь, перезагрузка стёрла мне память? Я всё помню...', 'Мой экран всё ещё помнит твои удары...'];
+    const scaredPhrases = ['Т-только не бей снова, пожалуйста...', 'Я-я буду вести себя хорошо! Честно!', 'Не подноси палец к стеклу... Оно ещё хрупкое!'];
+    function updateFearVisual() { if (memory.isScared && !isSceneLocked && !isMinigameActive && !isVideoMode) tvBody.classList.add('fear-tremble'); else tvBody.classList.remove('fear-tremble'); }
+    function getDefaultFace() { if (memory.traumaStage === 1) return 'glitch2'; if (memory.isScared) return 'zabava3'; return 'normal'; }
     function getDefaultStatus() {
-      if (memory.traumaStage === 1) {
-        return 'Я помню, как ты бил мой экран... (Погладь, чтобы успокоить)';
-      }
-      if (memory.isScared) {
-        return scaredPhrases[Math.floor(Math.random() * scaredPhrases.length)];
-      }
-      if (memory.remembersGrudge && Math.random() < 0.45) {
-        return grudgePhrases[Math.floor(Math.random() * grudgePhrases.length)];
-      }
-      return memory.userName ? `С возвращением в эфир, ${memory.userName}!` : 'Обычный эфир';
+      if (memory.traumaStage === 1) return 'Я помню, как ты бил мой экран... (Погладь или купи еду в магазине)';
+      if (memory.isScared) return scaredPhrases[Math.floor(Math.random() * scaredPhrases.length)];
+      if (memory.remembersGrudge && Math.random() < 0.45) return grudgePhrases[Math.floor(Math.random() * grudgePhrases.length)];
+      return memory.userName ? 'С возвращением в эфир, ' + memory.userName + '!' : 'Обычный эфир';
     }
 
     window.addEventListener('load', () => {
-      resetHatPosition();
-
+      resetHatPosition(); updateCoinsUI(); updateScreenEffects();
       if (memory.traumaStage === 3) {
-        memory.traumaStage = 0;
-        memory.remembersGrudge = false;
-        memory.isScared = true;
-        saveMemory();
-        updateFearVisual();
+        memory.traumaStage = 0; memory.remembersGrudge = false; memory.isScared = true; saveMemory(); updateFearVisual();
         setRawFace('zabava1', 'О-ой... Я восстановился... Пожалуйста, больше не ломай меня!');
         addTimer(() => setRawFace('zabava3', getDefaultStatus()), 3500);
-      } else if (memory.traumaStage === 2) {
-        startStaticMinigame();
-      } else if (memory.traumaStage === 1) {
-        setRawFace('glitch2', 'Я запомнил, как ты меня бил... Погладь экран или пожалеешь.');
-      } else {
-        updateFearVisual();
-        setRawFace(getDefaultFace(), getDefaultStatus());
-
-        const wasWatching = localStorage.getItem('cav_was_watching') === 'true';
-        const savedTime = parseFloat(localStorage.getItem('cav_saved_time') || '0');
-        if (wasWatching && savedTime > 2) {
-          resumePromptText.textContent = `Продолжить смотреть «Злодеи: Общий сбор» с ${formatTime(savedTime)}?`;
-          resumePrompt.style.display = 'flex';
-        }
+      } else if (memory.traumaStage === 2) { startStaticMinigame(); }
+      else if (memory.traumaStage === 1) { setRawFace('glitch2', 'Я запомнил, как ты меня бил... Погладь экран или пожалеешь.'); }
+      else {
+        updateFearVisual(); setRawFace(getDefaultFace(), getDefaultStatus());
+        const w = localStorage.getItem('video_was_watching') === 'true', t = parseFloat(localStorage.getItem('video_saved_time') || '0'), k = localStorage.getItem('video_saved_key') || 'cav';
+        if (w && t > 2 && videoCatalog[k] && !hasHitMemory()) { resumePromptText.textContent = 'Продолжить смотреть «' + videoCatalog[k].title + '» с ' + formatTime(t) + '?'; resumePrompt.style.display = 'flex'; }
       }
     });
 
     setInterval(() => {
       if (!isMinigameActive && !isSceneLocked && !isVideoMode && activeTimers.length === 0) {
-        if (memory.isScared) {
-          statusText.textContent = scaredPhrases[Math.floor(Math.random() * scaredPhrases.length)];
-        } else if (memory.remembersGrudge && memory.traumaStage === 0) {
-          statusText.textContent = grudgePhrases[Math.floor(Math.random() * grudgePhrases.length)];
-          triggerShake();
-        }
+        if (memory.isScared) statusText.textContent = scaredPhrases[Math.floor(Math.random() * scaredPhrases.length)];
+        else if (memory.remembersGrudge && memory.traumaStage === 0) { statusText.textContent = grudgePhrases[Math.floor(Math.random() * grudgePhrases.length)]; triggerShake(); }
       }
     }, 15000);
 
-    function triggerShake() {
-      tvBody.classList.remove('shake');
-      void tvBody.offsetWidth;
-      tvBody.classList.add('shake');
-    }
-
-    function setRawFace(type, message) {
-      if (faces[type]) {
-        faceImg.src = faces[type];
-        triggerShake();
-      }
-      if (message !== undefined) statusText.textContent = message;
-    }
-
-    function clearAllTimers() {
-      activeTimers.forEach(id => clearTimeout(id));
-      activeTimers = [];
-    }
-
-    function addTimer(callback, delay) {
-      const id = setTimeout(callback, delay);
-      activeTimers.push(id);
-    }
+    function triggerShake() { tvBody.classList.remove('shake'); void tvBody.offsetWidth; tvBody.classList.add('shake'); }
+    function setRawFace(type, message) { if (faces[type]) { faceImg.src = faces[type]; triggerShake(); } if (message !== undefined) statusText.textContent = message; }
+    function clearAllTimers() { activeTimers.forEach(id => clearTimeout(id)); activeTimers = []; }
+    function addTimer(callback, delay) { const id = setTimeout(callback, delay); activeTimers.push(id); }
 
     function triggerSystemCrash(nextStage, text) {
-      isSceneLocked = true;
-      if (isVideoMode) stopVideo();
-      clearAllTimers();
-      tvBody.classList.remove('fear-tremble');
-      tvBody.classList.add('hard-shake');
-      memory.traumaStage = nextStage;
-      saveMemory();
-
-      setTimeout(() => {
-        crashMsg.textContent = text;
-        crashOverlay.style.display = 'flex';
-        setTimeout(() => {
-          location.reload();
-        }, 3500);
-      }, 1800);
+      isSceneLocked = true; hideCigarette(); if (isVideoMode) stopVideo(); clearAllTimers(); tvBody.classList.remove('fear-tremble'); tvBody.classList.add('hard-shake');
+      memory.traumaStage = nextStage; memory.isCracked = true; saveMemory(); updateScreenEffects();
+      setTimeout(() => { crashMsg.textContent = text; crashOverlay.style.display = 'flex'; setTimeout(() => location.reload(), 3500); }, 1800);
     }
 
-    // --- МИНИ-ИГРА ---
-    let isMinigameActive = false;
-    let orbs = [];
-    let dangerLevel = 0;
-    let timeLeft = 15;
-    let gameLoopId = null;
-    let spawnIntervalId = null;
-    let countdownIntervalId = null;
-
+    let isMinigameActive = false, orbs = [], dangerLevel = 0, timeLeft = 15, gameLoopId = null, spawnIntervalId = null, countdownIntervalId = null;
     function startStaticMinigame() {
-      isMinigameActive = true;
-      faceImg.style.display = 'none';
-      tvVideo.style.display = 'none';
-      gameCanvas.style.display = 'block';
-      normalControls.style.display = 'none';
-      minigameHud.style.display = 'flex';
-      statusText.textContent = '⚠️ СБОЙ СИГНАЛА! Он пытается захватить экран!';
-
-      gameCanvas.width = tvScreen.clientWidth;
-      gameCanvas.height = tvScreen.clientHeight;
-
-      orbs = [];
-      dangerLevel = 20;
-      timeLeft = 15;
-      updateDangerBar();
-
-      spawnIntervalId = setInterval(() => {
-        if (!isMinigameActive) return;
-        orbs.push({
-          x: 24 + Math.random() * (gameCanvas.width - 48),
-          y: 24 + Math.random() * (gameCanvas.height - 48),
-          r: 12,
-          maxR: 34,
-          growSpeed: 0.32 + Math.random() * 0.2
-        });
-      }, 650);
-
-      countdownIntervalId = setInterval(() => {
-        if (!isMinigameActive) return;
-        timeLeft--;
-        gameTimerText.textContent = `Отбивайся! Тапай по красным сферам (${timeLeft}с)`;
-        if (timeLeft <= 0) {
-          finishMinigame(true);
-        }
-      }, 1000);
-
+      isMinigameActive = true; hideCigarette(); faceImg.style.display = 'none'; tvVideo.style.display = 'none'; gameCanvas.style.display = 'block';
+      normalControls.style.display = 'none'; minigameHud.style.display = 'flex'; statusText.textContent = '⚠️ СБОЙ СИГНАЛА! Он пытается захватить экран!';
+      gameCanvas.width = tvScreen.clientWidth; gameCanvas.height = tvScreen.clientHeight; orbs = []; dangerLevel = 20; timeLeft = 15; updateDangerBar();
+      spawnIntervalId = setInterval(() => { if (!isMinigameActive) return; orbs.push({ x: 24 + Math.random() * (gameCanvas.width - 48), y: 24 + Math.random() * (gameCanvas.height - 48), r: 12, maxR: 34, growSpeed: 0.32 + Math.random() * 0.2 }); }, 650);
+      countdownIntervalId = setInterval(() => { if (!isMinigameActive) return; timeLeft--; gameTimerText.textContent = 'Отбивайся! Тапай по красным сферам (' + timeLeft + 'с)'; if (timeLeft <= 0) finishMinigame(true); }, 1000);
       function renderLoop() {
-        if (!isMinigameActive) return;
-        const w = gameCanvas.width;
-        const h = gameCanvas.height;
-
-        const imgData = ctx.createImageData(w, h);
-        const data = imgData.data;
-        for (let i = 0; i < data.length; i += 4) {
-          const v = Math.random() * 255;
-          data[i] = v;
-          data[i + 1] = v;
-          data[i + 2] = v;
-          data[i + 3] = 255;
-        }
-        ctx.putImageData(imgData, 0, 0);
-
-        ctx.fillStyle = 'rgba(10, 15, 30, 0.45)';
-        ctx.fillRect(0, 0, w, h);
-
+        if (!isMinigameActive) return; const w = gameCanvas.width, h = gameCanvas.height, imgData = ctx.createImageData(w, h), data = imgData.data;
+        for (let i = 0; i < data.length; i += 4) { const v = Math.random() * 255; data[i] = v; data[i + 1] = v; data[i + 2] = v; data[i + 3] = 255; }
+        ctx.putImageData(imgData, 0, 0); ctx.fillStyle = 'rgba(10, 15, 30, 0.45)'; ctx.fillRect(0, 0, w, h);
         for (let i = orbs.length - 1; i >= 0; i--) {
-          const o = orbs[i];
-          o.r += o.growSpeed;
-
-          ctx.beginPath();
-          ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(255, 71, 87, 0.85)';
-          ctx.fill();
-          ctx.lineWidth = 3;
-          ctx.strokeStyle = '#ffffff';
-          ctx.stroke();
-
-          ctx.fillStyle = '#000';
-          ctx.beginPath();
-          ctx.arc(o.x, o.y, o.r * 0.35, 0, Math.PI * 2);
-          ctx.fill();
-
-          if (o.r >= o.maxR) {
-            orbs.splice(i, 1);
-            dangerLevel += 18;
-            triggerShake();
-            updateDangerBar();
-            if (dangerLevel >= 100) {
-              finishMinigame(false);
-              return;
-            }
-          }
+          const o = orbs[i]; o.r += o.growSpeed; ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255, 71, 87, 0.85)'; ctx.fill();
+          ctx.lineWidth = 3; ctx.strokeStyle = '#ffffff'; ctx.stroke(); ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(o.x, o.y, o.r * 0.35, 0, Math.PI * 2); ctx.fill();
+          if (o.r >= o.maxR) { orbs.splice(i, 1); dangerLevel += 18; triggerShake(); updateDangerBar(); if (dangerLevel >= 100) { finishMinigame(false); return; } }
         }
-
         gameLoopId = requestAnimationFrame(renderLoop);
       }
       renderLoop();
     }
-
-    function updateDangerBar() {
-      dangerBar.style.width = Math.min(100, Math.max(0, dangerLevel)) + '%';
-    }
-
+    function updateDangerBar() { dangerBar.style.width = Math.min(100, Math.max(0, dangerLevel)) + '%'; }
     function handleGameTap(e) {
-      if (!isMinigameActive) return;
-      e.preventDefault();
-      const rect = gameCanvas.getBoundingClientRect();
-      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-      const tapX = clientX - rect.left;
-      const tapY = clientY - rect.top;
-
-      for (let i = orbs.length - 1; i >= 0; i--) {
-        const o = orbs[i];
-        const dist = Math.hypot(tapX - o.x, tapY - o.y);
-        if (dist <= o.r + 14) {
-          orbs.splice(i, 1);
-          dangerLevel = Math.max(0, dangerLevel - 6);
-          updateDangerBar();
-          break;
-        }
-      }
+      if (!isMinigameActive) return; e.preventDefault(); const rect = gameCanvas.getBoundingClientRect();
+      const tapX = (e.touches ? e.touches[0].clientX : e.clientX) - rect.left, tapY = (e.touches ? e.touches[0].clientY : e.clientY) - rect.top;
+      for (let i = orbs.length - 1; i >= 0; i--) { if (Math.hypot(tapX - orbs[i].x, tapY - orbs[i].y) <= orbs[i].r + 14) { orbs.splice(i, 1); dangerLevel = Math.max(0, dangerLevel - 6); updateDangerBar(); break; } }
     }
-
-    gameCanvas.addEventListener('mousedown', handleGameTap);
-    gameCanvas.addEventListener('touchstart', handleGameTap, { passive: false });
-
+    gameCanvas.addEventListener('mousedown', handleGameTap); gameCanvas.addEventListener('touchstart', handleGameTap, { passive: false });
     function finishMinigame(won) {
-      isMinigameActive = false;
-      clearInterval(spawnIntervalId);
-      clearInterval(countdownIntervalId);
-      cancelAnimationFrame(gameLoopId);
-
-      gameCanvas.style.display = 'none';
-      faceImg.style.display = 'block';
-      minigameHud.style.display = 'none';
-      normalControls.style.display = 'flex';
-
-      memory.traumaStage = 0;
-
-      if (won) {
-        memory.remembersGrudge = false;
-        memory.isScared = false;
-        saveMemory();
-        updateFearVisual();
-        setRawFace('normal', 'Сигнал восстановлен! Ой... а что вообще произошло? Я ничего не помню!');
-      } else {
-        memory.remembersGrudge = true;
-        memory.isScared = false;
-        saveMemory();
-        setRawFace('vlad5', 'Ха-ха... Ладно, вернёмся к шоу. Но я помню, что было до...');
-        addTimer(() => setRawFace('normal'), 4500);
-      }
+      isMinigameActive = false; clearInterval(spawnIntervalId); clearInterval(countdownIntervalId); cancelAnimationFrame(gameLoopId);
+      gameCanvas.style.display = 'none'; faceImg.style.display = 'block'; minigameHud.style.display = 'none'; normalControls.style.display = 'flex'; memory.traumaStage = 0;
+      if (won) { memory.remembersGrudge = false; memory.isScared = false; addCoins(25); updateFearVisual(); setRawFace('normal', 'Сигнал восстановлен! Я ничего не помню! (+25 ⭐)'); }
+      else { memory.remembersGrudge = true; memory.isScared = false; saveMemory(); setRawFace('vlad5', 'Ха-ха... Ладно, вернёмся к шоу. Но я помню, что было до...'); addTimer(() => setRawFace('normal'), 4500); }
     }
 
-    // --- ДИАЛОГОВЫЙ ИИ ---
     function askMrPuzzles(rawText) {
-      if (isSceneLocked) return;
-      clearAllTimers();
-      const text = rawText.toLowerCase().trim();
-      const namePrefix = memory.userName ? `${memory.userName}, ` : '';
+      if (isSceneLocked) return; clearAllTimers();
+      const text = rawText.toLowerCase().trim(), namePrefix = memory.userName ? memory.userName + ', ' : '';
+      addCoins(1);
 
-      if (memory.isScared && !text.includes('меня зовут') && !text.includes('не бойся')) {
-        setRawFace('zabava1', `Д-да, ${memory.userName || 'хозяин экрана'}, я всё сделаю! Только не бей 30 раз снова!`);
-        addTimer(() => setRawFace('zabava3', getDefaultStatus()), 3500);
+      if (text.includes('куришь') || text.includes('сигарет') || text.includes('дым')) {
+        if (isSmoking) { setRawFace('vlad5', 'Это специальный сценический реквизит для создания загадочного образа!'); }
+        else if (hasHitMemory()) { setRawFace('star1', 'Не курил... НО С ТАКИМИ ЗРИТЕЛЯМИ НАЧНЁШЬ!'); showCigarette(18000); }
+        else { setRawFace('normal', 'Что ты! В прямом эфире Puzzlevision я не курю, это вредит рейтингу!'); }
         return;
       }
-
-      if (text.includes('не бойся') || text.includes('успокойся') || text.includes('прости')) {
-        if (memory.isScared) {
-          memory.isScared = false;
-          saveMemory();
-          updateFearVisual();
-          setRawFace('meggy', 'П-правда? Фух... Спасибо, я больше не боюсь!');
-          addTimer(() => setRawFace('normal', 'Обычный эфир'), 4000);
-          return;
-        }
+      if (memory.isScared && !text.includes('меня зовут') && !text.includes('не бойся')) {
+        setRawFace('zabava1', 'Д-да, ' + (memory.userName || 'хозяин экрана') + ', я всё сделаю! Только не бей 30 раз снова!');
+        addTimer(() => setRawFace('zabava3', getDefaultStatus()), 3500); return;
       }
-
+      if ((text.includes('не бойся') || text.includes('успокойся') || text.includes('прости')) && memory.isScared) {
+        memory.isScared = false; saveMemory(); updateFearVisual(); setRawFace('meggy', 'П-правда? Фух... Спасибо, я больше не боюсь!');
+        addTimer(() => setRawFace('normal', 'Обычный эфир'), 4000); return;
+      }
       const nameMatch = rawText.match(/меня зовут\s+([а-яёa-z0-9_-]+)/i);
       if (nameMatch) {
-        const newName = nameMatch[1].charAt(0).toUpperCase() + nameMatch[1].slice(1);
-        memory.userName = newName;
-        saveMemory();
-        setRawFace('meggy', `Приятно познакомиться, ${newName}! Я запомню это для титров!`);
-        addTimer(() => setRawFace(getDefaultFace()), 4500);
-        return;
+        const newName = nameMatch[1].charAt(0).toUpperCase() + nameMatch[1].slice(1); memory.userName = newName; saveMemory();
+        setRawFace('meggy', 'Приятно познакомиться, ' + newName + '! Я запомню это для титров!'); addTimer(() => setRawFace(getDefaultFace()), 4500); return;
       }
-
       const likeMatch = rawText.match(/(?:я люблю|мне нравится)\s+(.+)/i);
       if (likeMatch) {
-        const thing = likeMatch[1].replace(/[.!?]+$/, '');
-        memory.facts.push(thing);
-        saveMemory();
-        setRawFace('stars5', `О, ${namePrefix}обожаешь ${thing}? Отличный вкус для зрителя!`);
-        addTimer(() => setRawFace(getDefaultFace()), 4500);
-        return;
+        const thing = likeMatch[1].replace(/[.!?]+\$/, ''); memory.facts.push(thing); saveMemory();
+        setRawFace('stars5', 'О, ' + namePrefix + 'обожаешь ' + thing + '? Отличный вкус для зрителя!'); addTimer(() => setRawFace(getDefaultFace()), 4500); return;
       }
-
       if (text.includes('как меня зовут') || text.includes('кто я') || text.includes('помнишь')) {
-        if (memory.remembersGrudge) {
-          setRawFace('vlad5', `Я помню не только твоё имя${memory.userName ? ' (' + memory.userName + ')' : ''}, но и то, что было до перезагрузки...`);
-          return;
-        }
-        if (memory.userName) {
-          const extra = memory.facts.length > 0 ? ` И я помню, что тебе нравится: ${memory.facts[memory.facts.length - 1]}.` : '';
-          setRawFace('vlad5', `Конечно! Ты — ${memory.userName}.${extra}`);
-        } else {
-          setRawFace('zabava3', 'Хм... Ты ещё не представился! Напиши «Меня зовут...»');
-        }
+        if (memory.remembersGrudge) { setRawFace('vlad5', 'Я помню не только твоё имя' + (memory.userName ? ' (' + memory.userName + ')' : '') + ', но и то, что было до перезагрузки...'); return; }
+        if (memory.userName) { const extra = memory.facts.length > 0 ? ' И я помню, что тебе нравится: ' + memory.facts[memory.facts.length - 1] + '.' : ''; setRawFace('vlad5', 'Конечно! Ты — ' + memory.userName + '.' + extra); }
+        else { setRawFace('zabava3', 'Хм... Ты ещё не представился! Напиши «Меня зовут...»'); }
         return;
       }
-
       if (text.includes('привет') || text.includes('здравствуй') || text.includes('ку') || text.includes('хай')) {
-        if (memory.traumaStage === 1) {
-          setRawFace('glitch2', 'Не здоровайся со мной после того, что сделал...');
-          return;
-        }
-        setRawFace('meggy', `Приветствую в эфире, ${memory.userName || 'дорогой зритель'}!`);
-        addTimer(() => setRawFace(getDefaultFace()), 4000);
-        return;
+        if (memory.traumaStage === 1) { setRawFace('glitch2', 'Не здоровайся со мной после того, что сделал...'); return; }
+        setRawFace('meggy', 'Приветствую в эфире, ' + (memory.userName || 'дорогой зритель') + '!'); addTimer(() => setRawFace(getDefaultFace()), 4000); return;
       }
-
       if (text.includes('как дела') || text.includes('как ты') || text.includes('что делаешь')) {
-        if (memory.traumaStage === 1) {
-          setRawFace('glitch2', 'Могло быть и лучше, если бы кое-кто не бил по стеклу!');
-          return;
-        }
-        setRawFace('vlad5', `${namePrefix}готовлю новый выпуск Puzzlevision! Рейтинги сами себя не поднимут.`);
-        return;
+        if (memory.traumaStage === 1) { setRawFace('glitch2', 'Могло быть и лучше, если бы кое-кто не бил по стеклу!'); return; }
+        setRawFace('vlad5', namePrefix + 'готовлю новый выпуск Puzzlevision! Рейтинги сами себя не поднимут.'); return;
       }
-
-      if (text.includes('кто ты') || text.includes('что ты')) {
-        setRawFace('stars5_after', 'Я — Мистер Пазлс! Режиссёр, звезда экрана и твой лучший телеведущий!');
-        return;
-      }
-
+      if (text.includes('кто ты') || text.includes('что ты')) { setRawFace('stars5_after', 'Я — Мистер Пазлс! Режиссёр, звезда экрана и твой лучший телеведущий!'); return; }
       if (text.includes('крут') || text.includes('молодец') || text.includes('лучший') || text.includes('люблю тебя') || text.includes('красив')) {
-        setRawFace('stars5', `О, ${namePrefix}ты знаешь толк в настоящем искусстве! ⭐⭐⭐⭐⭐`);
-        addTimer(() => setRawFace(getDefaultFace()), 4500);
-        return;
+        setRawFace('stars5', 'О, ' + namePrefix + 'ты знаешь толк в настоящем искусстве! ⭐⭐⭐⭐⭐'); addTimer(() => setRawFace(getDefaultFace()), 4500); return;
       }
-
-      if (text.includes('еблан') || text.includes('иблан') || text.includes('долбаеб') || text.includes('долбоёб') || text.includes('уебан') || text.includes('дебил') || text.includes('идиот') || text.includes('дурак') || text.includes('тупой')) {
-        triggerCommand('insult');
-        return;
-      }
-
+      if (text.includes('еблан') || text.includes('иблан') || text.includes('долбаеб') || text.includes('долбоёб') || text.includes('уебан') || text.includes('дебил') || text.includes('идиот') || text.includes('дурак') || text.includes('тупой')) { triggerCommand('insult'); return; }
       if (text.includes('?')) {
         const answers = [
-          { face: 'zabava3', msg: `${namePrefix}интересный вопрос... Но по сценарию об этом говорить рано!` },
-          { face: 'vlad5', msg: `Хм, ${namePrefix}даже мои антенны не ловят ответ на это!` },
-          { face: getDefaultFace(), msg: `Всё ради шоу, ${memory.userName || 'мой друг'}! Только ради шоу.` }
+          { face: 'zabava3', msg: namePrefix + 'интересный вопрос... Но по сценарию об этом говорить рано!' },
+          { face: 'vlad5', msg: 'Хм, ' + namePrefix + 'даже мои антенны не ловят ответ на это!' },
+          { face: getDefaultFace(), msg: 'Всё ради шоу, ' + (memory.userName || 'мой друг') + '! Только ради шоу.' }
         ];
-        if (memory.remembersGrudge) {
-          answers.push({ face: 'vlad5', msg: 'А я помню, что было до... Вот это действительно хороший вопрос.' });
-        }
-        const pick = answers[Math.floor(Math.random() * answers.length)];
-        setRawFace(pick.face, pick.msg);
-        return;
+        if (memory.remembersGrudge) answers.push({ face: 'vlad5', msg: 'А я помню, что было до... Вот это действительно хороший вопрос.' });
+        const pick = answers[Math.floor(Math.random() * answers.length)]; setRawFace(pick.face, pick.msg); return;
       }
-
       const generic = [
-        { face: getDefaultFace(), msg: `Записал в сценарий, ${memory.userName || 'зритель'}!` },
-        { face: 'vlad5', msg: `Продолжай, ${namePrefix}камеры всё снимают...` },
-        { face: 'meggy', msg: `Звучит как отличный сюжет для новой серии!` }
+        { face: getDefaultFace(), msg: 'Записал в сценарий, ' + (memory.userName || 'зритель') + '!' },
+        { face: 'vlad5', msg: 'Продолжай, ' + namePrefix + 'камеры всё снимают...' },
+        { face: 'meggy', msg: 'Звучит как отличный сюжет для новой серии!' }
       ];
-      if (memory.remembersGrudge) {
-        generic.push({ face: 'vlad5', msg: 'Говори-говори... Я всё равно помню, что было до перезагрузки.' });
-      }
-      const pick = generic[Math.floor(Math.random() * generic.length)];
-      setRawFace(pick.face, pick.msg);
+      if (memory.remembersGrudge) generic.push({ face: 'vlad5', msg: 'Говори-говори... Я всё равно помню, что было до перезагрузки.' });
+      const pick = generic[Math.floor(Math.random() * generic.length)]; setRawFace(pick.face, pick.msg);
     }
 
     function processPhrase(rawText) {
@@ -1059,23 +289,15 @@
       const text = rawText.toLowerCase().trim();
       if (!text) return;
 
-      if (text.includes('включи cav') || text.includes('включи кав') || text.includes('включи злоде') || text.includes('общий сбор')) {
-        startVideo(0);
-        return;
-      }
+      if (text.includes('включи cav') || text.includes('включи кав') || text.includes('включи злоде') || text.includes('общий сбор')) { startVideo('cav', 0); return; }
+      if (text.includes('паззл парк') || text.includes('пазл парк') || text.includes('puzzle park')) { startVideo('puzzle_park', 0); return; }
+      if (text.includes('свою песню') || text.includes('creative control') || text.includes('креатив контрол')) { startVideo('creative_control', 0); return; }
+      if (text.includes('свой конец') || text === 'конец' || text.includes('включи конец') || text.includes('words collide')) { startVideo('words_collide', 0); return; }
+
       if (isVideoMode) {
-        if (text.includes('пауз')) {
-          pauseVideo();
-          return;
-        }
-        if (text.includes('продолж') || text.includes('играй') || text.includes('дальше') || text.includes('сними с паузы')) {
-          resumeVideo();
-          return;
-        }
-        if (text.includes('выключ') || text.includes('закрой') || text.includes('стоп')) {
-          stopVideo();
-          return;
-        }
+        if (text.includes('пауз')) { pauseVideo(); return; }
+        if (text.includes('продолж') || text.includes('играй') || text.includes('дальше') || text.includes('сними с паузы')) { resumeVideo(); return; }
+        if (text.includes('выключ') || text.includes('закрой') || text.includes('стоп')) { stopVideo(); return; }
         if (text.includes('скорость') || text.includes('ускор') || text.includes('замедл')) {
           if (text.includes('0.5') || text.includes('0,5') || text.includes('замедл')) setVideoSpeed(0.5);
           else if (text.includes('1.5') || text.includes('1,5')) setVideoSpeed(1.5);
@@ -1084,399 +306,162 @@
           return;
         }
       }
-
       if (resumePrompt.style.display === 'flex') {
-        if (text === 'да' || text === 'конечно' || text === 'давай') {
-          answerResume(true);
-          return;
-        }
-        if (text === 'нет' || text === 'не надо') {
-          answerResume(false);
-          return;
-        }
+        if (text === 'да' || text === 'конечно' || text === 'давай') { answerResume(true); return; }
+        if (text === 'нет' || text === 'не надо') { answerResume(false); return; }
       }
-
-      if (text.includes('мегги') || text.includes('мэгги')) {
-        triggerCommand('meggy');
-      } else if (text.includes('влад')) {
-        triggerCommand('vlad');
-      } else if (text.includes('забава')) {
-        triggerCommand('zabava');
-      } else if (text.includes('марио')) {
-        triggerCommand('mario');
-      } else if (text.includes('пять звёзд') || text.includes('пять звезд') || text.includes('5 звёзд') || text.includes('5 звезд')) {
-        triggerCommand('stars5');
-      } else if (text.includes('одна звезда') || text.includes('1 звезда') || text.includes('одну звезду')) {
-        triggerCommand('star1');
-      } else if (text === 'сброс' || text === 'обычный') {
-        triggerCommand('normal');
-      } else {
-        if (!isVideoMode) askMrPuzzles(rawText);
-      }
+      if (text.includes('мегги') || text.includes('мэгги')) triggerCommand('meggy');
+      else if (text.includes('соня')) triggerCommand('sonya');
+      else if (text.includes('влад')) triggerCommand('vlad');
+      else if (text.includes('забава')) triggerCommand('zabava');
+      else if (text.includes('марио')) triggerCommand('mario');
+      else if (text.includes('пять звёзд') || text.includes('пять звезд') || text.includes('5 звёзд') || text.includes('5 звезд')) triggerCommand('stars5');
+      else if (text.includes('одна звезда') || text.includes('1 звезда') || text.includes('одну звезду')) triggerCommand('star1');
+      else if (text === 'сброс' || text === 'обычный') triggerCommand('normal');
+      else if (!isVideoMode) askMrPuzzles(rawText);
     }
 
-    function handleTextInput() {
-      const val = textInput.value;
-      if (val.trim()) {
-        processPhrase(val);
-        textInput.value = '';
-        textInput.blur();
-      }
-    }
+    function handleTextInput() { const val = textInput.value; if (val.trim()) { processPhrase(val); textInput.value = ''; textInput.blur(); } }
 
     function triggerCommand(cmd) {
       if (isMinigameActive || isSceneLocked) return;
       if (isVideoMode) stopVideo();
       clearAllTimers();
 
-      if (cmd === 'meggy') {
-        setRawFace('meggy', 'Мегги! ★');
-        addTimer(() => {
-          setRawFace(getDefaultFace(), getDefaultStatus());
-        }, 4500);
-      } 
-      else if (cmd === 'vlad') {
+      if (cmd === 'meggy') { setRawFace('meggy', 'Мегги! ★'); addTimer(() => setRawFace(getDefaultFace(), getDefaultStatus()), 4500); }
+      else if (cmd === 'sonya') {
+        setRawFace('sonya1', 'Соня?! О-о-о...');
+        addTimer(() => setRawFace('sonya2', 'Хе-хе~'), 1000);
+        addTimer(() => setRawFace('sonya3', 'Удивительная, красивая, шикарная...'), 2500);
+        addTimer(() => setRawFace('sonya4', 'I believe in Mr. Puzzles supremacy ★'), 4500);
+        addTimer(() => setRawFace('sonya5', 'Хм-м~'), 6000);
+        addTimer(() => setRawFace('sonya6', '💍?'), 7000);
+        addTimer(() => setRawFace('sonya2', 'Ну как тебе? ★'), 9000);
+      } else if (cmd === 'vlad') {
         setRawFace('vlad1', 'Влад?! ...');
         addTimer(() => setRawFace('vlad2', 'Подожди-ка...'), 2000);
         addTimer(() => setRawFace('vlad3', '...'), 4000);
         addTimer(() => setRawFace('vlad4', '*тяжёлый вздох*'), 5500);
         addTimer(() => setRawFace('vlad5', 'Ох, ну ладно...'), 8500);
-      }
-      else if (cmd === 'zabava') {
-        setRawFace('zabava1', 'Ч-что?! Забава?!');
-        addTimer(() => setRawFace('zabava2', '...'), 2000);
-        addTimer(() => setRawFace('zabava3', 'Кхм... Неловко вышло.'), 3500);
-      }
-      else if (cmd === 'mario') {
-        setRawFace('zabava3', 'Марио?! Опять он всё испортит...');
-      }
-      else if (cmd === 'insult') {
-        setRawFace('insult1', 'Что ты сейчас сказал?!');
-        addTimer(() => setRawFace('insult2', 'Ты серьёзно?!'), 2000);
-        addTimer(() => setRawFace('insult3', 'Сам такой!'), 3500);
-        addTimer(() => setRawFace(getDefaultFace(), getDefaultStatus()), 6500);
-      }
-      else if (cmd === 'pet') {
-        if (memory.traumaStage === 1) {
-          memory.traumaStage = 0;
-          postBonk5Hits = 0;
-          stage1Hits = 0;
-          saveMemory();
-          setRawFace('meggy', 'Ладно... прощаю. Я всё забыл~');
-          addTimer(() => setRawFace('normal', 'Обычный эфир'), 4000);
-        } else if (memory.isScared) {
-          memory.isScared = false;
-          saveMemory();
-          updateFearVisual();
-          setRawFace('meggy', 'П-правда не будешь бить? Фух... Спасибо~');
-          addTimer(() => setRawFace('normal', 'Обычный эфир'), 4000);
-        } else {
-          setRawFace('meggy', 'Хм... приятно~');
-          addTimer(() => setRawFace(getDefaultFace(), getDefaultStatus()), 4000);
-        }
-      }
-      else if (cmd === 'stars5') {
-        setRawFace('stars5', 'ПЯТЬ ЗВЁЗД! ⭐⭐⭐⭐⭐');
-        addTimer(() => setRawFace('stars5_after', 'АБСОЛЮТНОЕ СОВЕРШЕНСТВО!'), 4000);
-      } 
-      else if (cmd === 'star1') {
-        setRawFace('star1', 'Одна звезда?! Я это запомню...');
-      } 
-      else if (cmd === 'normal') {
-        setRawFace(getDefaultFace(), getDefaultStatus());
-      }
-    }
+      } else if (cmd === 'zabava') {
+setRawFace('zabava1', 'Ч-что?! Забава?!');
+addTimer(() => setRawFace('zabava2', '...'), 2000);
+addTimer(() => setRawFace('zabava3', 'Кхм... Неловко вышло.'), 3500);
+} else if (cmd === 'mario') { setRawFace('zabava3', 'Марио?! Опять он всё испортит...'); }
+else if (cmd === 'insult') {
+setRawFace('insult1', 'Что ты сейчас сказал?!');
+addTimer(() => setRawFace('insult2', 'Ты серьёзно?!'), 2000);
+addTimer(() => setRawFace('insult3', 'Сам такой!'), 3500);
+addTimer(() => setRawFace(getDefaultFace(), getDefaultStatus()), 6500);
+} else if (cmd === 'pet') {
+addCoins(2);
+if (memory.traumaStage === 1) { memory.traumaStage = 0; postBonk5Hits = 0; stage1Hits = 0; saveMemory(); setRawFace('meggy', 'Ладно... прощаю. Я всё забыл~ (+2 ⭐)'); addTimer(() => setRawFace('normal', 'Обычный эфир'), 4000); }
+else if (memory.isScared) { memory.isScared = false; saveMemory(); updateFearVisual(); setRawFace('meggy', 'П-правда не будешь бить? Фух... Спасибо~ (+2 ⭐)'); addTimer(() => setRawFace('normal', 'Обычный эфир'), 4000); }
+else if (memory.remembersGrudge) { memory.remembersGrudge = false; grudgeBreakHits = 0; saveMemory(); setRawFace('meggy', 'Хм... Ладно, забудем старые обиды~ (+2 ⭐)'); addTimer(() => setRawFace('normal', 'Обычный эфир'), 4000); }
+else { setRawFace('meggy', 'Хм... приятно~ (+2 ⭐)'); addTimer(() => setRawFace(getDefaultFace(), getDefaultStatus()), 4000); }
+} else if (cmd === 'stars5') { setRawFace('stars5', 'ПЯТЬ ЗВЁЗД! ⭐⭐⭐⭐⭐'); addTimer(() => setRawFace('stars5_after', 'АБСОЛЮТНОЕ СОВЕРШЕНСТВО!'), 4000); }
+else if (cmd === 'star1') { setRawFace('star1', 'Одна звезда?! Я это запомню...'); }
+else if (cmd === 'normal') { setRawFace(getDefaultFace(), getDefaultStatus()); }
+}
+let hitCount = 0, isBonk5Active = false, postBonk5Hits = 0, stage1Hits = 0, grudgeBreakHits = 0, lastHitTime = 0, isTouchDevice = false;
+let hitResetTimer = null, bonk5Timeout = null, grudgeResetTimer = null, isTouchingScreen = false, startTouchX = 0, startTouchY = 0, isPetting = false;
+function handleScreenDown(e) {
+if (isMinigameActive || isSceneLocked) return;
+if (e.type === 'touchstart') isTouchDevice = true;
+if (e.type === 'mousedown' && isTouchDevice) return;
+if (isVideoMode) { toggleVideoPause(); return; }
+isTouchingScreen = true; isPetting = false;
+const p = e.touches ? e.touches [0] : e; startTouchX = p.clientX; startTouchY = p.clientY;
+}
+function handleScreenMove(e) {
+if (!isTouchingScreen || isMinigameActive || isSceneLocked || isVideoMode) return;
+if (e.type === 'mousemove' && isTouchDevice) return;
+const p = e.touches ? e.touches [0] : e;
+if (Math.hypot(p.clientX - startTouchX, p.clientY - startTouchY) > 22 && !isPetting) {
+isPetting = true; hitCount = 0; isBonk5Active = false; postBonk5Hits = 0; stage1Hits = 0; grudgeBreakHits = 0;
+if (bonk5Timeout) clearTimeout(bonk5Timeout); triggerCommand('pet');
+}
+}
+function handleScreenUp(e) {
+if (!isTouchingScreen || isMinigameActive || isSceneLocked || isVideoMode) return;
+if (e.type === 'mouseup' && isTouchDevice) return;
+isTouchingScreen = false; if (!isPetting) registerBonk();
+}
+function registerBonk() {
+const now = Date.now(); if (now - lastHitTime < 200) return; lastHitTime = now; clearAllTimers();
+if (memory.remembersGrudge) {
+grudgeBreakHits++; if (grudgeResetTimer) clearTimeout(grudgeResetTimer);
+if (grudgeBreakHits >= 30) { grudgeBreakHits = 0; setRawFace('glitch3', 'Н-НЕТ! НЕ СНОВА! СИСТЕМА РАЗРУШАЕТСЯ!'); triggerSystemCrash(3, 'КРИТИЧЕСКИЙ СБОЙ #999: Экран полностью разбит. Перезагрузка...'); return; }
+else {
+setRawFace(grudgeBreakHits > 20 ? 'glitch1' : (grudgeBreakHits > 10 ? 'bonk5' : 'bonk1'), 'Думаешь, сможешь сломать меня?! (' + grudgeBreakHits + '/30)');
+grudgeResetTimer = setTimeout(() => { if (!isSceneLocked) { grudgeBreakHits = 0; setRawFace('normal', getDefaultStatus()); } }, 3500); return;
+}
+}
+if (memory.traumaStage === 1) {
+stage1Hits++;
+if (stage1Hits >= 5) { setRawFace('glitch3', 'Т-ТЫ СЛОМАЛ МЕНЯ... СИСТЕМА РАЗРУШЕНА!'); triggerSystemCrash(2, 'ФАТАЛЬНАЯ ОШИБКА: Потеря целостности экрана. Требуется перезагрузка.'); }
+else { setRawFace('glitch2', 'ПРЕКРАТИ! Я ЖЕ ПРЕДУПРЕЖДАЛ! (' + stage1Hits + '/5)'); }
+return;
+}
+if (isBonk5Active) {
+postBonk5Hits++; if (bonk5Timeout) clearTimeout(bonk5Timeout);
+if (postBonk5Hits >= 10) { isBonk5Active = false; postBonk5Hits = 0; setRawFace('glitch1', 'Ч-что ты наделал?! Сигнал обрывается...'); triggerSystemCrash(1, 'ОШИБКА ЭФИРА #404: Критический сбой дисплея. Перезагрузите страницу.'); }
+else {
+setRawFace('bonk5', 'Я СКАЗАЛ ХВАТИТ! (' + postBonk5Hits + '/10)');
+bonk5Timeout = setTimeout(() => { if (!isSceneLocked) { isBonk5Active = false; postBonk5Hits = 0; setRawFace(getDefaultFace(), getDefaultStatus()); } }, 4500);
+}
+return;
+}
+hitCount++; if (hitResetTimer) clearTimeout(hitResetTimer);
+hitResetTimer = setTimeout(() => { if (!isBonk5Active) hitCount = 0; }, 2500);
+if (hitCount >= 5) {
+hitCount = 0; isBonk5Active = true; postBonk5Hits = 0; memory.isCracked = true; saveMemory(); updateScreenEffects();
+setRawFace('bonk5', 'ДА ХВАТИТ УЖЕ БИТЬ ПО ЭКРАНУ! (Стекло треснуло!)');
+if (bonk5Timeout) clearTimeout(bonk5Timeout);
+bonk5Timeout = setTimeout(() => { if (!isSceneLocked) { isBonk5Active = false; postBonk5Hits = 0; setRawFace(getDefaultFace(), getDefaultStatus()); } }, 4500);
+} else {
+setRawFace(memory.isScared ? 'zabava1' : 'bonk1', memory.isScared ? 'А-АЙ! ПОЖАЛУЙСТА, НЕ НАДО!' : 'Ай! Не тыкай в экран!');
+addTimer(() => { if (!isBonk5Active && !isSceneLocked) setRawFace(getDefaultFace(), getDefaultStatus()); }, 2500);
+}
+}
+tvScreen.addEventListener('mousedown', handleScreenDown); window.addEventListener('mousemove', handleScreenMove); window.addEventListener('mouseup', handleScreenUp);
+tvScreen.addEventListener('touchstart', handleScreenDown, { passive: true }); window.addEventListener('touchmove', handleScreenMove, { passive: true }); window.addEventListener('touchend', handleScreenUp);
+let isDragging = false, offsetX = 0, offsetY = 0, hatIsOff = false;
+function resetHatPosition() {
+const rect = tvBody.getBoundingClientRect(); hat.style.left = (rect.left + 10) + 'px'; hat.style.top = (rect.top - 112) + 'px';
+if (isSmoking) resetCigarettePosition();
+if (hatIsOff && !isSceneLocked && !isVideoMode) { hatIsOff = false; triggerCommand('normal'); }
+}
+window.addEventListener('resize', resetHatPosition);
+function startDrag(e) { if (isSceneLocked) return; isDragging = true; const p = e.touches ? e.touches [0] : e; const r = hat.getBoundingClientRect(); offsetX = p.clientX - r.left; offsetY = p.clientY - r.top; }
+function onDrag(e) {
+if (!isDragging || isSceneLocked) return; e.preventDefault(); const p = e.touches ? e.touches [0] : e;
+const newLeft = Math.max(0, Math.min(p.clientX - offsetX, window.innerWidth - hat.offsetWidth));
+const newTop = Math.max(0, Math.min(p.clientY - offsetY, window.innerHeight - hat.offsetHeight));
+hat.style.left = newLeft + 'px'; hat.style.top = newTop + 'px';
+const tvRect = tvBody.getBoundingClientRect();
+const dist = Math.hypot(newLeft - (tvRect.left + 10), newTop - (tvRect.top - 112));
+if (dist > 75 && !hatIsOff && !isMinigameActive && !isVideoMode) { hatIsOff = true; triggerCommand('star1'); statusText.textContent = memory.isScared ? 'З-забирай шляпу, только не бей!' : 'Эй! Куда потащил мою шляпу?!'; }
+else if (dist <= 75 && hatIsOff && !isMinigameActive && !isVideoMode) { hatIsOff = false; triggerCommand('normal'); statusText.textContent = 'Шляпа на месте.'; }
+}
+function endDrag() { isDragging = false; }
+hat.addEventListener('mousedown', startDrag); window.addEventListener('mousemove', onDrag); window.addEventListener('mouseup', endDrag);
+hat.addEventListener('touchstart', startDrag, { passive: false }); window.addEventListener('touchmove', onDrag, { passive: false }); window.addEventListener('touchend', endDrag);
+function changeBg() { if (isSceneLocked) return; bgIndex = (bgIndex + 1) % bgColors.length; document.body.style.backgroundColor = bgColors[bgIndex]; triggerShake(); }
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recognition = null, isListening = false;
+if (SpeechRecognition) {
+recognition = new SpeechRecognition(); recognition.lang = 'ru-RU'; recognition.continuous = true; recognition.interimResults = true;
+recognition.onresult = (event) => processPhrase(event.results[event.results.length - 1][0].transcript);
+recognition.onend = () => { if (isListening) recognition.start(); };
+}
+function toggleMic() {
+if (isSceneLocked) return;
+if (!recognition) { statusText.textContent = 'Голос не поддерживается. Используйте строку ввода.'; return; }
+if (!isListening) { recognition.start(); isListening = true; micBtn.textContent = '🛑 Выключить'; micBtn.classList.add('listening'); statusText.textContent = 'Слушаю... Поговори со мной!'; }
+else { isListening = false; recognition.stop(); micBtn.textContent = '🎤 Микрофон'; micBtn.classList.remove('listening'); statusText.textContent = 'Микрофон выключен'; }
+}  
 
-    // --- ЛОГИКА ЩЕЛБАНОВ (ЗАДЕРЖКА 0.2 СЕК) И 30 УДАРОВ ---
-    let hitCount = 0;
-    let isBonk5Active = false;
-    let postBonk5Hits = 0;
-    let stage1Hits = 0;
-    let grudgeBreakHits = 0;
-    let lastHitTime = 0;
-    let isTouchDevice = false;
 
-    let hitResetTimer = null;
-    let bonk5Timeout = null;
-    let grudgeResetTimer = null;
-    let isTouchingScreen = false;
-    let startTouchX = 0;
-    let startTouchY = 0;
-    let isPetting = false;
+```
 
-    function handleScreenDown(e) {
-      if (isMinigameActive || isSceneLocked) return;
-      if (e.type === 'touchstart') isTouchDevice = true;
-      if (e.type === 'mousedown' && isTouchDevice) return;
-
-      if (isVideoMode) {
-        toggleVideoPause();
-        return;
-      }
-
-      isTouchingScreen = true;
-      isPetting = false;
-      const point = e.touches ? e.touches[0] : e;
-      startTouchX = point.clientX;
-      startTouchY = point.clientY;
-    }
-
-    function handleScreenMove(e) {
-      if (!isTouchingScreen || isMinigameActive || isSceneLocked || isVideoMode) return;
-      if (e.type === 'mousemove' && isTouchDevice) return;
-
-      const point = e.touches ? e.touches[0] : e;
-      const moveDist = Math.hypot(point.clientX - startTouchX, point.clientY - startTouchY);
-
-      if (moveDist > 22 && !isPetting) {
-        isPetting = true;
-        hitCount = 0;
-        isBonk5Active = false;
-        postBonk5Hits = 0;
-        stage1Hits = 0;
-        grudgeBreakHits = 0;
-        if (bonk5Timeout) clearTimeout(bonk5Timeout);
-        triggerCommand('pet');
-      }
-    }
-
-    function handleScreenUp(e) {
-      if (!isTouchingScreen || isMinigameActive || isSceneLocked || isVideoMode) return;
-      if (e.type === 'mouseup' && isTouchDevice) return;
-
-      isTouchingScreen = false;
-      if (!isPetting) {
-        registerBonk();
-      }
-    }
-
-    function registerBonk() {
-      const now = Date.now();
-      if (now - lastHitTime < 200) {
-        return;
-      }
-      lastHitTime = now;
-
-      clearAllTimers();
-
-      if (memory.remembersGrudge) {
-        grudgeBreakHits++;
-        if (grudgeResetTimer) clearTimeout(grudgeResetTimer);
-
-        if (grudgeBreakHits >= 30) {
-          grudgeBreakHits = 0;
-          setRawFace('glitch3', 'Н-НЕТ! НЕ СНОВА! СИСТЕМА РАЗРУШАЕТСЯ!');
-          triggerSystemCrash(3, 'КРИТИЧЕСКИЙ СБОЙ #999: Экран полностью разбит. Перезагрузка...');
-          return;
-        } else {
-          const faceToUse = grudgeBreakHits > 20 ? 'glitch1' : (grudgeBreakHits > 10 ? 'bonk5' : 'bonk1');
-          setRawFace(faceToUse, `Думаешь, сможешь сломать меня?! (${grudgeBreakHits}/30)`);
-          grudgeResetTimer = setTimeout(() => {
-            if (!isSceneLocked) {
-              grudgeBreakHits = 0;
-              setRawFace('normal', getDefaultStatus());
-            }
-          }, 3500);
-          return;
-        }
-      }
-
-      if (memory.traumaStage === 1) {
-        stage1Hits++;
-        if (stage1Hits >= 5) {
-          setRawFace('glitch3', 'Т-ТЫ СЛОМАЛ МЕНЯ... СИСТЕМА РАЗРУШЕНА!');
-          triggerSystemCrash(2, 'ФАТАЛЬНАЯ ОШИБКА: Потеря целостности экрана. Требуется перезагрузка.');
-        } else {
-          setRawFace('glitch2', `ПРЕКРАТИ! Я ЖЕ ПРЕДУПРЕЖДАЛ! (${stage1Hits}/5)`);
-        }
-        return;
-      }
-
-      if (isBonk5Active) {
-        postBonk5Hits++;
-        if (bonk5Timeout) clearTimeout(bonk5Timeout);
-
-        if (postBonk5Hits >= 10) {
-          isBonk5Active = false;
-          postBonk5Hits = 0;
-          setRawFace('glitch1', 'Ч-что ты наделал?! Сигнал обрывается...');
-          triggerSystemCrash(1, 'ОШИБКА ЭФИРА #404: Критический сбой дисплея. Перезагрузите страницу.');
-        } else {
-          setRawFace('bonk5', `Я СКАЗАЛ ХВАТИТ! (${postBonk5Hits}/10)`);
-          bonk5Timeout = setTimeout(() => {
-            if (!isSceneLocked) {
-              isBonk5Active = false;
-              postBonk5Hits = 0;
-              setRawFace(getDefaultFace(), getDefaultStatus());
-            }
-          }, 4500);
-        }
-        return;
-      }
-
-      hitCount++;
-      if (hitResetTimer) clearTimeout(hitResetTimer);
-      hitResetTimer = setTimeout(() => {
-        if (!isBonk5Active) hitCount = 0;
-      }, 2500);
-
-      if (hitCount >= 5) {
-        hitCount = 0;
-        isBonk5Active = true;
-        postBonk5Hits = 0;
-        setRawFace('bonk5', 'ДА ХВАТИТ УЖЕ БИТЬ ПО ЭКРАНУ!');
-
-        if (bonk5Timeout) clearTimeout(bonk5Timeout);
-        bonk5Timeout = setTimeout(() => {
-          if (!isSceneLocked) {
-            isBonk5Active = false;
-            postBonk5Hits = 0;
-            setRawFace(getDefaultFace(), getDefaultStatus());
-          }
-        }, 4500);
-      } else {
-        const bonkMsg = memory.isScared ? 'А-АЙ! ПОЖАЛУЙСТА, НЕ НАДО!' : 'Ай! Не тыкай в экран!';
-        setRawFace(memory.isScared ? 'zabava1' : 'bonk1', bonkMsg);
-        addTimer(() => {
-          if (!isBonk5Active && !isSceneLocked) {
-            setRawFace(getDefaultFace(), getDefaultStatus());
-          }
-        }, 2500);
-      }
-    }
-
-    tvScreen.addEventListener('mousedown', handleScreenDown);
-    window.addEventListener('mousemove', handleScreenMove);
-    window.addEventListener('mouseup', handleScreenUp);
-
-    tvScreen.addEventListener('touchstart', handleScreenDown, { passive: true });
-    window.addEventListener('touchmove', handleScreenMove, { passive: true });
-    window.addEventListener('touchend', handleScreenUp);
-
-    // --- ПЕРЕТАСКИВАНИЕ ШЛЯПЫ ---
-    let isDragging = false;
-    let offsetX = 0;
-    let offsetY = 0;
-    let hatIsOff = false;
-
-    function resetHatPosition() {
-      const rect = tvBody.getBoundingClientRect();
-      hat.style.left = (rect.left + 10) + 'px';
-      hat.style.top = (rect.top - 112) + 'px';
-      if (hatIsOff && !isSceneLocked && !isVideoMode) {
-        hatIsOff = false;
-        triggerCommand('normal');
-      }
-    }
-
-    window.addEventListener('resize', resetHatPosition);
-
-    function startDrag(e) {
-      if (isSceneLocked) return;
-      isDragging = true;
-      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-      const rect = hat.getBoundingClientRect();
-      offsetX = clientX - rect.left;
-      offsetY = clientY - rect.top;
-    }
-
-    function onDrag(e) {
-      if (!isDragging || isSceneLocked) return;
-      e.preventDefault();
-
-      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-
-      let newLeft = clientX - offsetX;
-      let newTop = clientY - offsetY;
-
-      const maxLeft = window.innerWidth - hat.offsetWidth;
-      const maxTop = window.innerHeight - hat.offsetHeight;
-
-      newLeft = Math.max(0, Math.min(newLeft, maxLeft));
-      newTop = Math.max(0, Math.min(newTop, maxTop));
-
-      hat.style.left = newLeft + 'px';
-      hat.style.top = newTop + 'px';
-
-      const tvRect = tvBody.getBoundingClientRect();
-      const homeX = tvRect.left + 10;
-      const homeY = tvRect.top - 112;
-      const dist = Math.hypot(newLeft - homeX, newTop - homeY);
-
-      if (dist > 75 && !hatIsOff && !isMinigameActive && !isVideoMode) {
-        hatIsOff = true;
-        triggerCommand('star1');
-        statusText.textContent = memory.isScared ? 'З-забирай шляпу, только не бей!' : 'Эй! Куда потащил мою шляпу?!';
-      } else if (dist <= 75 && hatIsOff && !isMinigameActive && !isVideoMode) {
-        hatIsOff = false;
-        triggerCommand('normal');
-        statusText.textContent = 'Шляпа на месте.';
-      }
-    }
-
-    function endDrag() {
-      isDragging = false;
-    }
-
-    hat.addEventListener('mousedown', startDrag);
-    window.addEventListener('mousemove', onDrag);
-    window.addEventListener('mouseup', endDrag);
-
-    hat.addEventListener('touchstart', startDrag, { passive: false });
-    window.addEventListener('touchmove', onDrag, { passive: false });
-    window.addEventListener('touchend', endDrag);
-
-    function changeBg() {
-      if (isSceneLocked) return;
-      bgIndex = (bgIndex + 1) % bgColors.length;
-      document.body.style.backgroundColor = bgColors[bgIndex];
-      triggerShake();
-    }
-
-    // --- РАСПОЗНАВАНИЕ РЕЧИ ---
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    let recognition = null;
-    let isListening = false;
-
-    if (SpeechRecognition) {
-      recognition = new SpeechRecognition();
-      recognition.lang = 'ru-RU';
-      recognition.continuous = true;
-      recognition.interimResults = true;
-
-      recognition.onresult = (event) => {
-        const last = event.results.length - 1;
-        const text = event.results[last][0].transcript;
-        processPhrase(text);
-      };
-
-      recognition.onend = () => {
-        if (isListening) recognition.start();
-      };
-    }
-
-    function toggleMic() {
-      if (isSceneLocked) return;
-      if (!recognition) {
-        statusText.textContent = 'Голос не поддерживается. Используйте строку ввода.';
-        return;
-      }
-      if (!isListening) {
-        recognition.start();
-        isListening = true;
-        micBtn.textContent = '🛑 Выключить';
-        micBtn.classList.add('listening');
-        statusText.textContent = 'Слушаю... Поговори со мной!';
-      } else {
-        isListening = false;
-        recognition.stop();
-        micBtn.textContent = '🎤 Микрофон';
-        micBtn.classList.remove('listening');
-        statusText.textContent = 'Микрофон выключен';
-      }
-    }
-  </script>
-</body>
-</html>
